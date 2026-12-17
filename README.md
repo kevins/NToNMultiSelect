@@ -12,8 +12,8 @@ The same demo as a [video on YouTube](https://www.youtube.com/watch?v=2jof2VszZj
 
 | Item | Value |
 | --- | --- |
-| Control | `KV.NToNMultiSelect`, display name *N:N Multi-Select*, version 1.2.0 |
-| Solutions | `NToNMultiSelect` (*N:N Multi-Select*): the control and the form library.<br>`NToNMultiSelectWithPlugin` (also *N:N Multi-Select*): the same, plus the names copy plug-in with its link steps (Associate and Disassociate) and the steps page.<br>Both version 1.2.0.0, each as a managed and an unmanaged package. See [Which solution](#which-solution) |
+| Control | `KV.NToNMultiSelect`, display name *N:N Multi-Select*, version 1.2.1 |
+| Solutions | `NToNMultiSelect` (*N:N Multi-Select*): the control and the form library.<br>`NToNMultiSelectWithPlugin` (also *N:N Multi-Select*): the same, plus the names copy plug-in with its link steps (Associate and Disassociate) and the steps page.<br>Both version 1.2.1.0, each as a managed and an unmanaged package. See [Which solution](#which-solution) |
 | Plug-in (solution with the plug-in only) | Assembly `NToNMultiSelect.NamesCopy` (version 1.0.0.0), plug-in type `NToNMultiSelect.NamesCopy.NamesCopyPlugin` (*N:N Multi-Select names copy*), sandbox, .NET Framework 4.6.2, two steps (Associate and Disassociate), plus the Delete and Update steps that the steps page creates for your linked tables. See [Names copy plug-in](#names-copy-plug-in-optional) and [what each step costs](#time-trade-offs-what-each-step-costs) |
 | Steps page (solution with the plug-in only) | HTML web resource `kv_/NToNMultiSelect/namescopysteps.html` (*N:N Multi-Select names copy: steps for your tables*), for administrators: creates the plug-in's Delete and Update steps for your linked tables only. Open it at `https://<your environment>/WebResources/kv_/NToNMultiSelect/namescopysteps.html`. See [The steps page](#the-steps-page) |
 | Publisher | `KV`, prefix `kv`, choice value prefix 72720 |
@@ -33,8 +33,8 @@ one.
 * [Settings](#settings), including [the Lookup design](#lookup-design), [columns under each option](#columns-under-each-option), [loading the list](#load-the-list), [saving the selection with the record](#save-the-selection-with-the-record), [when the links are written](#write-the-links-before-or-after-the-records-save), [opening the selected records](#open-selected-records), [Maximum selections](#maximum-selections), [+ New](#-new-quick-create), [Copy names into the host column](#copy-names-into-the-host-column), [a required host column](#a-required-host-column), [reading the selection in form scripts](#reading-the-selection-in-form-scripts) and [column security](#column-security-on-the-host-column)
 * [Form library (optional)](#form-library-optional)
 * [Names copy plug-in (optional)](#names-copy-plug-in-optional), including [what each step costs](#time-trade-offs-what-each-step-costs), [the steps page](#the-steps-page), [renaming linked records](#renaming-linked-records-the-update-step) and [turning steps off](#turning-steps-off)
-* [Messages](#messages), [Upgrade](#upgrade) (including [upgrading from 1.1.0](#upgrading-from-110)),
-  [Uninstall](#uninstall) and [Troubleshooting](#troubleshooting)
+* [Messages](#messages), [Upgrade](#upgrade) (including [upgrading from 1.2.0](#upgrading-from-120) and
+  [from 1.1.0](#upgrading-from-110)), [Uninstall](#uninstall) and [Troubleshooting](#troubleshooting)
 * [Limitations](#limitations) and [Enforcing the rules on the server](#enforcing-the-rules-on-the-server)
 * [How it works](#how-it-works), [Repository layout](#repository-layout) and [Build](#build), including
   [the signing key](#the-signing-key) of the plug-in
@@ -1680,9 +1680,32 @@ the chips show the names alone, and the browser console says why ([Lookup design
 
 ## Upgrade
 
+### Upgrading from 1.2.0
+
+This version is 1.2.1 (the solutions are 1.2.1.0), so it installs over 1.2.0 like any update. Import the package over
+the installed solution: the same solution and the same kind as before (managed over managed, unmanaged over
+unmanaged). After an unmanaged import, select **Publish all customizations**.
+
+The forms keep the control and their settings. One thing changes, in the Lookup design only: every click on a chip's
+× removes a value, however fast. The second click of a double-click removes the value whose × the chips closing up
+bring under the pointer, as the Classic design always did; 1.2.0 ignored the second click of any double-click on a
+chip, so a double-click on an × removed one value only. A double-click on a chip's name still opens its record once,
+and a fast second click that lands on a name opens nothing; a middle double-click opens one tab, as before.
+
+For the solution with the plug-in: its assembly keeps version 1.0.0.0, and its content is the same as in 1.2.0. An
+unmanaged import turns its Associate and Disassociate steps back on and re-creates deleted ones; after a managed
+import, check them. If they were turned off, turn them off again ([Turning steps off](#turning-steps-off)). The import
+does not touch the steps made on the [steps page](#the-steps-page), unless they were deployed inside
+`NToNMultiSelectWithPlugin`: then add them to a solution of your own and deploy that first, as the upgrade removes the
+components the package doesn't contain.
+
+The new version takes effect when the customizations are published. A user's first page load after that can still
+run the old version; from the next load on, it runs 1.2.1. Users who still see the old behaviour reload the page once
+more.
+
 ### Upgrading from 1.1.0
 
-This version is 1.2.0 (the solutions are 1.2.0.0), so it installs over 1.1.0 like any update. Import the package over
+This version is 1.2.1 (the solutions are 1.2.1.0), so it installs over 1.1.0 like any update. Import the package over
 the installed solution: the same solution and the same kind as before (managed over managed, unmanaged over
 unmanaged). After an unmanaged import, select **Publish all customizations**.
 
@@ -1714,7 +1737,7 @@ Changes on every form, whatever the new settings say:
 For the solution with the plug-in: its assembly keeps version 1.0.0.0, but its content is new (the first link after a
 quiet spell costs about as much as any other, renames of linked contacts, users and leads are followed, and a control
 turned off for every client doesn't count: see [Configuration](#configuration) and
-[Renaming linked records](#renaming-linked-records-the-update-step)), and importing the 1.2.0 package brings it in. An
+[Renaming linked records](#renaming-linked-records-the-update-step)), and importing the 1.2.1 package brings it in. An
 unmanaged import turns its Associate and Disassociate steps back on and re-creates deleted ones; after a managed
 import, check them. If they were turned off, turn them off again ([Turning steps off](#turning-steps-off)). The import
 does not touch the steps made on the [steps page](#the-steps-page), unless they were deployed inside
@@ -1728,12 +1751,12 @@ image of the name: one made with 1.1.0, which never ran, shows *Other settings: 
 solution again. Until then, renames of those records are not copied.
 
 The new version takes effect when the customizations are published. A user's first page load after that can still
-run the old version; from the next load on, it runs 1.2.0. Users who still see the old behaviour reload the page once
+run the old version; from the next load on, it runs 1.2.1. Users who still see the old behaviour reload the page once
 more.
 
 ### Upgrading from 1.0.1
 
-Version 1.2.0 also installs over 1.0.1 like any update, in the same way: import the package over the installed
+Version 1.2.1 also installs over 1.0.1 like any update, in the same way: import the package over the installed
 solution, the same solution and the same kind as before, and after an unmanaged import select **Publish all
 customizations**. Everything in [Upgrading from 1.1.0](#upgrading-from-110) applies, and so do the changes of 1.1.0:
 
@@ -1750,7 +1773,7 @@ reads *Names separator* from the forms); the notes above on its steps apply.
 
 ### Upgrading from 1.0.0
 
-Version 1.2.0 also installs over 1.0.0 like any update, in the same way: import the package over the installed
+Version 1.2.1 also installs over 1.0.0 like any update, in the same way: import the package over the installed
 solution, the same solution and the same kind as before, and after an unmanaged import select **Publish all
 customizations**. The forms keep the control and its settings, and the settings added since 1.0.0 take their defaults.
 The notes above on the plug-in's steps and on the first page load after the publish apply too.
@@ -1758,7 +1781,7 @@ The notes above on the plug-in's steps and on the first page load after the publ
 ### Replacing an installed copy of the same version
 
 Dataverse keeps the old code component when a solution with the same control version is imported, so a rebuilt package
-that keeps the installed version (for example a corrected 1.2.0 over an installed 1.2.0) needs the old copy removed
+that keeps the installed version (for example a corrected 1.2.1 over an installed 1.2.1) needs the old copy removed
 first:
 
 1. Note the control's settings on each form that uses it (relationship schema name, view, FetchXML filter and the
@@ -1795,8 +1818,8 @@ To add the plug-in to an environment that has the solution without it, see [Whic
 
 ### Releasing a new version of your own
 
-1. Raise `version` in `control/NToNMultiSelect/ControlManifest.Input.xml` (for example 1.2.1). The build stamps the
-   same number into the solution (1.2.1.0) and the form library.
+1. Raise `version` in `control/NToNMultiSelect/ControlManifest.Input.xml` (for example 1.2.2). The build stamps the
+   same number into the solution (1.2.2.0) and the form library.
 2. Run `node scripts/build.mjs`, and then `node scripts/build-with-plugin.mjs` for the solution with the plug-in.
 3. Import the new package over the installed solution, the same kind as before (managed over managed, unmanaged over
    unmanaged). For the unmanaged package, select **Publish all customizations** afterwards. An unmanaged import turns
@@ -1875,7 +1898,7 @@ columns. The publisher `KV` stays in the environment and can be deleted separate
 | The names are never copied into the host column, although *Copy names into the host column* is Yes | The host column is the record's own name (the table's primary name column) or, on a contact, user or lead, its first, middle or last name: the control and the plug-in never write the names there, and the browser console says so. Use a text column of its own ([Add the control to a form](#add-the-control-to-a-form)) |
 | A linked record can't be deleted or renamed: "N:N Multi-Select could not copy the names into &lt;table.column&gt; of &lt;table&gt; &lt;id&gt;: ..." | That host record can't be updated: read-only once closed (a resolved case, a closed quote), or refused by a plug-in, real-time workflow or business rule of its table. Reopen it, or turn the table's Delete and Update steps off ([Turning steps off](#turning-steps-off)): the host records then keep the deleted or old name |
 | The names column still shows a record that was deleted | The record's table has no Delete steps (create them on the [steps page](#the-steps-page)), its Delete steps are turned off, or the deleted record had more linked records than its delete could update (about 300–350 within the 30-second budget, at most 5,000). The name goes when those records' links next change |
-| The names column still shows a record's old name | The record's table has no Update step (create it on the [steps page](#the-steps-page)), its Update step is turned off, or the renamed record had more linked records than its rename could update (about 300–350 within the 30-second budget, at most 5,000). For a contact, user or lead, the Update step must be the one 1.2.0 makes: the page shows an older one as *Other settings: Create updates it*. A table whose name no update can set shows *Renames can't be followed*. The control itself never copies a rename when it reads the links again. The old name goes when those records' links next change |
+| The names column still shows a record's old name | The record's table has no Update step (create it on the [steps page](#the-steps-page)), its Update step is turned off, or the renamed record had more linked records than its rename could update (about 300–350 within the 30-second budget, at most 5,000). For a contact, user or lead, the Update step must be the one 1.2.0 or later makes: the page shows an older one as *Other settings: Create updates it*. A table whose name no update can set shows *Renames can't be followed*. The control itself never copies a rename when it reads the links again. The old name goes when those records' links next change |
 | The names column misses a name although its link is saved | The page was left while the control was still saving (**Leave** in the browser's prompt), or the browser or app closed without asking (a crash, the mobile app closed), before the control wrote the names: it writes them once the last link of a batch is saved, and the names copy plug-in leaves the control's own links to it. Or a link was made elsewhere in the moment between the control's read of the saved links and its write. In both cases the names are written with the record's next change of links ([Limitations](#limitations)) |
 | Deletes or renames of a linked table take longer | The Delete and Update steps made for that table on the [steps page](#the-steps-page) rewrite the names of the records linked to a deleted or renamed record, about 0.1 s per record ([Time trade-offs](#time-trade-offs-what-each-step-costs)). Deletes and updates of other tables, and updates that do not set the name, pay nothing. If the steps page warns about Delete or Update steps it did not make, see the next row |
 | The steps page lists Delete or Update steps that it did not make | The plug-in has Delete or Update steps registered another way, for example by hand with the Plugin Registration Tool. Those that are on run as well as the steps made on the page: a table that has both is handled twice (same result, twice the time), and a step for every table makes every delete or update in the environment slower. Turn off or delete the ones you no longer need, in the solution's plug-in steps or with the Plugin Registration Tool ([Turning steps off](#turning-steps-off)); the page never changes them |
@@ -1886,7 +1909,7 @@ columns. The publisher `KV` stays in the environment and can be deleted separate
 | The steps page says "Open this page at your environment's address" | It was opened somewhere it cannot reach Dataverse, for example a preview in the maker portal or the file opened from disk. In a browser where you are signed in to the environment, open `https://<your environment>/WebResources/kv_/NToNMultiSelect/namescopysteps.html` ([The steps page](#the-steps-page)) |
 | The steps page says "You do not have the privileges to change plug-in steps or solutions" | Only System Administrators can create or remove steps; the default System Customizer role has no privilege to create, change or delete plug-in steps, and Dataverse refuses the others. Ask a System Administrator |
 | The steps page shows a step "On &lt;message&gt;, not &lt;its message&gt;: Remove, then Create", and Create skips its table | Another tool, for example the Plugin Registration Tool, put that step on another message, and a step's message cannot be changed. The page deletes a step only when you remove it: tick the table, select **Remove the steps of the ticked tables**, then **Create or update the steps of the ticked tables**. Create makes the three steps again on their own messages, with the same ids, in the solution new steps go into; add them to your own solution again if they were in one and new steps go elsewhere ([The steps page](#the-steps-page)) |
-| After the upgrade to 1.2.0, the steps page shows the Update step of a contact, user or lead table as "Other settings: Create updates it" | That step now runs after the update, on the first, middle and last name, with an image of the name before the update; the one made before never ran. Tick the table and select **Create or update the steps of the ticked tables** (in development, then deploy the step with your solution) ([The steps page](#the-steps-page)) |
+| After the upgrade to 1.2.0 or later, the steps page shows the Update step of a contact, user or lead table as "Other settings: Create updates it" | That step now runs after the update, on the first, middle and last name, with an image of the name before the update; the one made before never ran. Tick the table and select **Create or update the steps of the ticked tables** (in development, then deploy the step with your solution) ([The steps page](#the-steps-page)) |
 | The steps page shows "Renames can't be followed", or "Never runs: Remove, then Create", for a table's Update step | Dataverse makes that table's name itself, and no update can set it, so no Update step can follow its renames (contact, user and lead are followed through their first, middle and last names). The page makes only the table's Delete steps. For "Never runs", remove the table's steps, then Create makes its Delete steps again ([The steps page](#the-steps-page)) |
 | Uninstall of the plug-in is refused because steps depend on it | Steps made on the [steps page](#the-steps-page) depend on the plug-in. Open the page, select **Remove all the steps made here**, then uninstall again. Steps that came with a managed solution of your own are skipped by the page: remove them from that solution in development and deploy it again, or delete that solution ([Uninstall](#uninstall)) |
 | A link, delete or rename is undone with "N:N Multi-Select could not ..." | The names copy plug-in could not read the form settings or the links, or could not write the host column (for example, another plug-in or a rule refused the update of the host record). The message gives the reason |

@@ -44,8 +44,8 @@ you need:
 * Paths are relative to the root of the repository, for example `control/NToNMultiSelect/index.ts`.
 * Names in *italics* are settings and labels as people see them, for example *Copy names into the host column*.
   **Bold** marks buttons and menu items.
-* The guide describes version 1.2.0 of the control (solution version 1.2.0.0), publisher `KV`, prefix `kv`. The
-  names copy plug-in keeps its assembly version 1.0.0.0, although its code changed with each release (13.1).
+* The guide describes version 1.2.1 of the control (solution version 1.2.1.0), publisher `KV`, prefix `kv`. The
+  names copy plug-in keeps its assembly version 1.0.0.0, although its code changed with each release up to 1.2.0 (13.1).
 * The guide exists twice, with the same content: as Markdown, `docs/developer-guide.md`, and as a Word document,
   `docs/NToNMultiSelect - Developer Guide.docx` (also attached to each release).
 
@@ -328,7 +328,7 @@ model-driven form of a record (5.1, step 2).
 
 ### 1.2 The two solutions
 
-Both solutions have version 1.2.0.0, publisher `KV`, prefix `kv` and choice value prefix 72720, and both contain the
+Both solutions have version 1.2.1.0, publisher `KV`, prefix `kv` and choice value prefix 72720, and both contain the
 same control and form library. Import the one you need into an environment. Each is built twice: as an **unmanaged**
 package, whose components can be changed (for development), and as a **managed** package, whose components are locked
 (for test and production; see 9.6). Two solutions, each managed and unmanaged, make four zip files.
@@ -733,11 +733,11 @@ You have two ways around it:
 
 * **Raise the control version** for every import (the usual way). Change `version` on the `<control>` element of the
   manifest, for example by raising its third number by one. `scripts/build.mjs` stamps the same number into the
-  solution (with `.0` added, as `1.2.0` became `1.2.0.0`) and into the form library, so there is one place to
+  solution (with `.0` added, as `1.2.1` became `1.2.1.0`) and into the form library, so there is one place to
   change.
 * **Remove and re-add the control.** Note each form's settings, remove the control from the forms, delete the
   component from the environment, import, add the control to the forms again, then save and publish them. This is the
-  way to replace a copy that has the same version, for example a build of 1.2.0 over an installed 1.2.0
+  way to replace a copy that has the same version, for example a build of 1.2.1 over an installed 1.2.1
   (see 13.5).
 
 ---
@@ -780,7 +780,7 @@ settings, and the platform reads it to know which file to load and which values 
 `control/NToNMultiSelect/ControlManifest.Input.xml`, the `control` element (about lines 14–16):
 
 ```xml
-<control namespace="KV" constructor="NToNMultiSelect" version="1.2.0" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
+<control namespace="KV" constructor="NToNMultiSelect" version="1.2.1" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
   <external-service-usage enabled="false">
   </external-service-usage>
 ```
@@ -788,7 +788,7 @@ settings, and the platform reads it to know which file to load and which values 
 | Attribute | Value | Why |
 | --- | --- | --- |
 | `namespace` + `constructor` | `KV` + `NToNMultiSelect` | Together they form the control name `KV.NToNMultiSelect`. The class exported from `index.ts` must have the name given in `constructor`. When the solution is packaged, the publisher prefix is added in front: the solution component is named `kv_KV.NToNMultiSelect`. |
-| `version` | `1.2.0` | The control version. `scripts/build.mjs` copies it into the solution version (`1.2.0.0`) and into the form library. Dataverse keeps an installed code component when a solution with the same control version is imported (see 3.8). |
+| `version` | `1.2.1` | The control version. `scripts/build.mjs` copies it into the solution version (`1.2.1.0`) and into the form library. Dataverse keeps an installed code component when a solution with the same control version is imported (see 3.8). |
 | `display-name-key`, `description-key` | literal English text | The control has no `.resx` resource files, so the platform shows these keys as they are. |
 | `control-type` | `standard` | The control renders its own HTML into a `<div>` the platform gives it. (The other type, `virtual`, is for controls that render with the platform's own React and Fluent UI libraries.) |
 | `external-service-usage enabled="false"` | | Declares that the control calls no external service. It only talks to the Dataverse environment it runs in. |
@@ -8622,13 +8622,14 @@ takes the focus off an element as soon as it is hidden, and doesn't give it back
 count moves the focus with scrolling, the open list is placed again in the same frame (`place`), so that no frame shows
 it away from its field.
 
-**A key held down and a double-click act once.** A held Enter on a button of the field (+N, the
+**A key held down and a double-click on a chip's name act once.** A held Enter on a button of the field (+N, the
 magnifiers, Dismiss, New, More...) is cancelled after its first press (a `keydown` listener on the root,
 `event.repeat`). Without checkboxes, a row picked with Enter or Space closes the list and sends the focus to the search
 box, where the key still held would go on: its repeats are swallowed until it is released, the window loses the
-focus, or the field goes (`swallowRepeats`; `destroy` ends the `repeatListeners`). A double-click on a chip acts once:
-its second click is ignored (`event.detail`), so a double-click on × removes that value only (the next chip, which
-takes its place, stays), and one on a name opens the record once; a middle double-click opens one tab.
+focus, or the field goes (`swallowRepeats`; `destroy` ends the `repeatListeners`). A double-click on a chip's name
+opens the record once: a fast second click opens nothing, whichever chip's name it lands on (`event.detail` above 1);
+a middle double-click opens one tab. Every click on a chip's × removes a value, however fast: the second click of a
+double-click removes the value whose × the chips closing up bring under the pointer, as the Classic design does.
 
 **Where Tab stops**, in order: the first chip, "+N", the search box, the magnifier, then, while the list is open, its
 one row that is a tab stop (`tabindex="0"`), New and More... The list is placed right after the box (`buildPop`), so
@@ -9264,7 +9265,7 @@ guarded the same way.
 `VERSION = "__VERSION__"` is a placeholder. `scripts/build.mjs` replaces it with the control version from the manifest
 and writes the result into the solution as the web resource (step 1 in 9.2 shows the code).
 
-The version ends up in the bundle address (`?v=1.2.0`). When the version changes, the address changes, so browsers
+The version ends up in the bundle address (`?v=1.2.1`). When the version changes, the address changes, so browsers
 download the new bundle instead of using a cached old one. The build also checks that the packaged copy contains the
 handler name and the current version. **Edit `formloader/formloader.js`, never the copy under `solution/src/WebResources`**:
 the build overwrites it.
@@ -9338,7 +9339,7 @@ sequenceDiagram
     else the platform is downloading the bundle
         L->>W: wait up to 10 s, then download a copy
     else
-        L->>S: script cc_KV.NToNMultiSelect/bundle.js?v=1.2.0
+        L->>S: script cc_KV.NToNMultiSelect/bundle.js?v=1.2.1
         S-->>W: the bundle runs and registers KV.NToNMultiSelect
     end
     P->>L: OnLoad: onLoad(executionContext, names)
@@ -12158,10 +12159,10 @@ writeFileSync(solutionXmlPath, solutionXml);
 ```
 
 * The form library's `VERSION = "__VERSION__"` becomes the control version. The library adds it to the bundle address
-  (`?v=1.2.0`), so browsers download a new bundle after an upgrade.
+  (`?v=1.2.1`), so browsers download a new bundle after an upgrade.
 * The copy is written to the file name SolutionPackager expects: the web resource name without punctuation, followed by
   its id.
-* The solution version becomes the control version plus `.0` (1.2.0 → 1.2.0.0).
+* The solution version becomes the control version plus `.0` (1.2.1 → 1.2.1.0).
 
 **Step 3: build and package.** (about lines 41–44)
 
@@ -12519,7 +12520,7 @@ a solution zip. Two settings matter.
 <Descriptions>
   <Description description="Many-to-many multi-select field control that looks like the native multi-select choice field." languagecode="1033" />
 </Descriptions>
-<Version>1.2.0.0</Version>
+<Version>1.2.1.0</Version>
 <!-- Solution Package Type: Unmanaged(0)/Managed(1)/Both(2)-->
 <Managed>2</Managed>
 <Publisher>
@@ -13635,7 +13636,7 @@ Developer tools → **Network**, filter on `api/data`. The control's requests:
 | Unlink | `DELETE .../<entity set>(<id>)/<navigation property>(<related id>)/$ref` (with `?tag=...`) |
 | The record's save (*Save the selection* = *With the record*) | The form's own `PATCH` of the record, once (with *Write the links* = *Before the record is saved* the cancelled save sends nothing, and the save made again sends it), with the link requests after it, or before it with *Before* |
 | Names copy | `GET .../<entity set>(<id>)?$select=<host column>&$expand=<navigation property>(...)` (the record and its links, one request), then `PATCH .../<entity set>(<id>)` with `If-Match: <ETag>` and the host column, sent with `keepalive`; a `412` answer means the record changed meanwhile, and the copy reads again |
-| Form library | `GET <environment URL>/webresources/cc_KV.NToNMultiSelect/bundle.js?v=1.2.0` |
+| Form library | `GET <environment URL>/webresources/cc_KV.NToNMultiSelect/bundle.js?v=1.2.1` |
 
 A request's **Response** tab shows the Web API's error (`error.code`, `error.message`).
 
@@ -13744,17 +13745,18 @@ request from your fork, on the repository, and say what you changed and how you 
 
 | Version | Where | How it changes |
 | --- | --- | --- |
-| Control version, for example `1.2.0` | `version` on `<control>` in `ControlManifest.Input.xml` | By hand. **This drives everything else** |
-| Solution version, for example `1.2.0.0` | `solution/src/Other/Solution.xml` | Written by `build.mjs` (control version + `.0`), used by both solutions |
+| Control version, for example `1.2.1` | `version` on `<control>` in `ControlManifest.Input.xml` | By hand. **This drives everything else** |
+| Solution version, for example `1.2.1.0` | `solution/src/Other/Solution.xml` | Written by `build.mjs` (control version + `.0`), used by both solutions |
 | Form library `VERSION` | The web resource copy | Written by `build.mjs` |
 | Plug-in assembly version `1.0.0.0` | `plugin/NamesCopy/NamesCopy.csproj` (`<Version>`) and the registration files (`Version=1.0.0.0`) | By hand, rarely |
 
 Raise the control version for every release that changes the control (2.9). Use the third number for fixes and the
 second for new features: 1.1.0 added seven settings, and 1.2.0 the setting *Design* with nine settings of the Lookup
-design, so each raised the second number (1.0.1 → 1.1.0 → 1.2.0; solutions 1.2.0.0). The plug-in assembly stayed
-1.0.0.0 in both, although the plug-in changed each time (1.1.0: it reads *Names separator*; 1.2.0: its cache, the
-Update step after the update for contacts, users and leads, and controls turned off on every client): an import
-replaces the assembly's content (below).
+design, so each raised the second number; 1.2.1 only fixed a double-click on a chip's × in the Lookup design, so it
+raised the third (1.0.1 → 1.1.0 → 1.2.0 → 1.2.1; solutions 1.2.1.0). The plug-in assembly stayed 1.0.0.0 in 1.1.0
+and 1.2.0, although the plug-in changed each time (1.1.0: it reads *Names separator*; 1.2.0: its cache, the Update
+step after the update for contacts, users and leads, and controls turned off on every client): an import replaces the
+assembly's content (below). 1.2.1 has the same plug-in as 1.2.0, still 1.0.0.0.
 
 **Updates of your managed solution.** A package with a higher version, imported over the installed managed solution
 (managed over managed), upgrades it in place: the forms keep the control and its settings, and the import replaces the
@@ -13764,8 +13766,19 @@ they were deployed in a solution of your own: an upgrade removes the components 
 steps deployed inside `NToNMultiSelectWithPlugin` would go. Add those to a solution of your own in development and
 deploy it before the upgrade (8.17.12).
 
-**Upgrading from 1.1.0 to 1.2.0.** Import the 1.2.0 solution over 1.1.0, as an upgrade, then **Publish all
-customizations**. The first page load after the publish can still run 1.1.0; the next one runs 1.2.0. The forms keep
+**Upgrading from 1.2.0 to 1.2.1.** Import the 1.2.1 solution over 1.2.0, as an upgrade (the same solution, managed
+over managed or unmanaged over unmanaged); after an unmanaged import, **Publish all customizations**. The first page
+load after the publish can still run 1.2.0; the next one runs 1.2.1. The forms keep the control and every setting.
+The only change is in the Lookup design: every click on a chip's × removes a value, however fast, and a double-click
+on a name still opens the record once (6.10.5); 1.2.0 ignored the second click of any double-click on a chip, so a
+double-click on × removed one value only. The plug-in and the steps page are those of 1.2.0, and the form library
+changes only by its version (7.4). As after every import of `NToNMultiSelectWithPlugin`, an unmanaged import turns
+the Associate and Disassociate steps back on and re-creates deleted ones; after a managed import, check them. Turn
+off again any that should stay off (8.16). The import does not touch the steps that the steps page made, as long as
+they are not deployed inside `NToNMultiSelectWithPlugin` (8.17.12).
+
+**Upgrading from 1.1.0 to 1.2.1.** Import the 1.2.1 solution over 1.1.0, as an upgrade, then **Publish all
+customizations**. The first page load after the publish can still run 1.1.0; the next one runs 1.2.1. The forms keep
 every setting, and the new settings take their defaults, which behave as 1.1.0 did (*Design* = Classic, 3.2.3). With
 the plug-in, the assembly keeps its version 1.0.0.0, so the import updates it in place: its Associate and
 Disassociate steps, and the steps that the steps page made, stay. Then open the steps page (8.17) and use **Create**
@@ -13843,8 +13856,8 @@ not create it (13.3).
 
 ### 13.5 The same-version caveat
 
-When a build keeps the control version of a copy that is already installed (for example a new build of 1.2.0 over an
-installed 1.2.0), Dataverse keeps the old code component. Environments that already have that version must remove the
+When a build keeps the control version of a copy that is already installed (for example a new build of 1.2.1 over an
+installed 1.2.1), Dataverse keeps the old code component. Environments that already have that version must remove the
 old copy first:
 
 1. Note the control's settings on each form that uses it, and whether the form uses the form library (handler

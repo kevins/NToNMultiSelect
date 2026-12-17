@@ -1468,9 +1468,6 @@ export class LookupDesignView {
             (this.expanded ? this.plus : this.inputRow.hidden ? this.firstChip() : this.input)?.focus();
         });
         this.chipsList.addEventListener("click", (event) => {
-            // A double-click acts once: its second click would remove the next chip, which the chips
-            // closing up bring under the pointer, or open the record a second time.
-            if (event.detail > 1) return;
             const target = event.target as Element;
             const del = target.closest<HTMLElement>(".nlk-chip-del");
             if (del) {
@@ -1484,7 +1481,8 @@ export class LookupDesignView {
             // also what Ctrl, Shift or Cmd with the click asks for.
             const link = target.closest<HTMLElement>(".nlk-chip-link[data-url]");
             const item = link && this.itemOf(link);
-            if (!link || !item) return;
+            // A double-click opens the record once: its second click opens nothing, on whichever chip it lands.
+            if (!link || !item || event.detail > 1) return;
             event.preventDefault();
             if (this.state?.interceptLinks || (this.state?.openInDialog && plainClick(event))) this.callbacks.onOpenRecord(item);
             else this.openInNewTab(link);

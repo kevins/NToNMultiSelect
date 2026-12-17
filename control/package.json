@@ -1,6 +1,6 @@
 {
   "name": "ntonmultiselect",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "license": "MIT",
   "description": "N:N Multi-Select: a PCF field control that edits a many-to-many relationship like the native multi-select choice field.",
   "private": true,

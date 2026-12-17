@@ -11,7 +11,7 @@
   below avoid them (scripts/build.mjs checks this before packaging).
 -->
 <manifest>
-  <control namespace="KV" constructor="NToNMultiSelect" version="1.2.0" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field or, with Design = Lookup, like the new native lookup. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
+  <control namespace="KV" constructor="NToNMultiSelect" version="1.2.1" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field or, with Design = Lookup, like the new native lookup. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
     <external-service-usage enabled="false">
     </external-service-usage>
 
