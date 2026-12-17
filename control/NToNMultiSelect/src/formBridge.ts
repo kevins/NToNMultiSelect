@@ -640,7 +640,7 @@ export class FormBridge {
     /**
      * Whether the app has "Async save handler" on (app setting AsyncOnSave, in the app's settings under Features). A save
      * then waits for the promises its OnSave handlers return, and a handler can't see another one cancel it: each sees
-     * only its own preventDefault (measured live, 2026-11-06). The page reads the setting once; this is what it uses.
+     * only its own preventDefault. The page reads the setting once; this is what it uses.
      */
     public waitsForSaveHandlers(): boolean {
         try {

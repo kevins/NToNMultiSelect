@@ -34,6 +34,11 @@ export interface ViewState {
     disabled: boolean;
     label: string;
     placeholder: string;
+    /**
+     * The Placeholder setting is "Look for" (see isLookForPlaceholder): Design = Lookup shows the native lookup's "Look for
+     * <field>" instead of placeholder.
+     */
+    lookForPlaceholder?: boolean;
     /** Last write error (shown under the field until dismissed or the next successful change). */
     error: string | null;
     /** Grey text under the field, e.g. "Your selections are linked when you save the record." */
@@ -52,10 +57,37 @@ export interface ViewState {
      */
     interceptLinks: boolean;
     /**
+     * "Open selected records" = In a dialog: a plain click on a link goes to onOpenRecord, which opens the record in a
+     * dialog over the form. Ctrl, Shift or Cmd with the click (and the middle button) still open a new tab, as for any link.
+     */
+    openInDialog?: boolean;
+    /**
      * "Columns under each option" is on: a row whose item has details shows them on a second line, and the list shows
      * four such rows, with or without Select all.
      */
     withDetails?: boolean;
+    /** Design = Lookup: plural display name of the related table, the heading of the results list (e.g. "Skills"). */
+    tablePlural?: string;
+    /** Design = Lookup: logical name of the related table and its vector icon web resource, for the record icons. */
+    tableName?: string;
+    tableIconVector?: string | null;
+    /**
+     * Design = Lookup: the chips show their chip text columns (Item.chipParts). Off when none are set, or once a read
+     * has turned them off: then every chip shows its name alone.
+     */
+    chipText?: boolean;
+    /** Design = Lookup: the "Maximum selections" setting (0 or null: no limit), for "2 of 5 selected". */
+    maxSelections?: number | null;
+    /** The host column is required now, as the form's asterisk shows it (see HostField.isRequired): screen readers hear it. */
+    required?: boolean;
+}
+
+/** What the controller needs from a view: the Classic MultiSelectView and the Lookup design's LookupDesignView. */
+export interface ControlView {
+    render(state: ViewState): void;
+    createDone(): void;
+    element(): HTMLElement;
+    destroy(): void;
 }
 
 export interface ViewCallbacks {
@@ -82,8 +114,8 @@ const ROW_HEIGHT = 35;
 /** Height of a row with a second line ("Columns under each option"). */
 const DETAILS_ROW_HEIGHT = 51;
 /**
- * The scrolling part with columns under each option: four such rows, with or without Select all (owner's choice: whole
- * rows, and no taller list; a fifth would not fit in the room Select all leaves).
+ * The scrolling part with columns under each option: four such rows, with or without Select all (whole rows, and no
+ * taller list: a fifth would not fit in the room Select all leaves).
  */
 const DETAILS_LIST_MAX_HEIGHT = 4 * DETAILS_ROW_HEIGHT;
 
@@ -162,7 +194,7 @@ interface DrawnRows {
 
 /**
  * A new prefix for the ids of one control's elements, unique in `doc`: the count is kept on the document, so that the
- * controls of another bundle on the same page (KV and KV, or another version with this scheme) never get the same
+ * controls of another bundle on the same page (another publisher's build of this control, or another version with this scheme) never get the same
  * ids. Versions before it numbered "ntnms1", "ntnms2"... per bundle: the dash keeps clear of those too.
  */
 function newInstanceId(doc: Document): string {
@@ -481,6 +513,7 @@ export class MultiSelectView {
         this.errorText.textContent = state.error ?? "";
         this.errorBox.hidden = !state.error;
         this.input.setAttribute("aria-invalid", String(!!state.error));
+        this.input.setAttribute("aria-required", String(!!state.required));
         // Screen readers hear the hint as well: for a new record, it is the only sign that the picks wait for the save.
         const described = [`${this.uid}-summary`];
         if (state.error) described.push(`${this.uid}-error`);
@@ -524,7 +557,7 @@ export class MultiSelectView {
         const wanted = new Set<string>();
         const chips = shown.map((item) => {
             const url = state.openRecords ? this.callbacks.recordUrl(item) : null;
-            const key = JSON.stringify([item.name, url, state.disabled]);
+            const key = JSON.stringify([item.name, url, state.disabled, !!state.openInDialog]);
             let kept = this.chipElements.get(item.id);
             if (!kept || kept.key !== key) {
                 kept?.chip.remove();
@@ -639,7 +672,7 @@ export class MultiSelectView {
         link.rel = "noopener noreferrer";
         link.textContent = name;
         // Screen readers hear what the link does (which includes the name it shows) once, not the name and then the tooltip.
-        link.title = this.t.openRecordTitle(name);
+        link.title = this.state?.openInDialog ? this.t.openRecordDialogTitle(name) : this.t.openRecordTitle(name);
         link.setAttribute("aria-label", link.title);
         return link;
     }
@@ -686,9 +719,12 @@ export class MultiSelectView {
         else if (state.optionsStatus === "ready" && state.options.length === 0) status = this.t.noEntries;
         this.status.textContent = status;
         this.status.style.display = status ? "" : "none";
-        if (status !== this.lastStatus) {
-            this.lastStatus = status;
-            if (this.open && status && status !== this.t.loading) this.announce(status);
+        // A next page that failed shows at the end of the list, hidden from screen readers (see rebuildRows): it is said
+        // as the status line's messages are, without showing it a second time at the top.
+        const spoken = status || (!state.loadingMore && state.loadMoreError) || "";
+        if (spoken !== this.lastStatus) {
+            this.lastStatus = spoken;
+            if (this.open && spoken && spoken !== this.t.loading) this.announce(spoken);
         }
 
         // Rows: rebuild when the list changed, otherwise only refresh the selection state.
@@ -1030,7 +1066,7 @@ export class MultiSelectView {
                 e.preventDefault();
                 return;
             }
-            if (!s?.interceptLinks) return;
+            if (!s?.interceptLinks && !(s?.openInDialog && plainClick(e))) return;
             e.preventDefault();
             const id = (link.closest("[data-id]") as HTMLElement | null)?.dataset.id;
             const item = s.selected.find((i) => i.id === id);
@@ -1811,6 +1847,14 @@ const NONE: ReadonlySet<string> = new Set<string>();
  */
 function isComposing(e: KeyboardEvent): boolean {
     return e.isComposing || e.keyCode === 229;
+}
+
+/**
+ * A click that only follows a link, with the main button and no Ctrl, Shift, Cmd or Alt: one of those asks the browser
+ * for a new tab or window, which "Open selected records" = In a dialog leaves to it (see ViewState.openInDialog).
+ */
+export function plainClick(e: MouseEvent): boolean {
+    return e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey;
 }
 
 /** Whether a record that isn't selected still takes a place toward the limit (see ViewState.held), or is being removed. */

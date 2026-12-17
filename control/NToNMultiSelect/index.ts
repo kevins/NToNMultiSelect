@@ -2,13 +2,16 @@ import { IInputs, IOutputs } from "./generated/ManifestTypes";
 import { DataverseClient, DataverseError, TimeoutError, friendlyError, isNetworkError, isPermissionError, isServerBusy } from "./src/dataverse";
 import { FormBridge, SaveEventArgs, saveEventArgs } from "./src/formBridge";
 import { HostField, SubmitMode, XrmPage, currentPage } from "./src/hostField";
-import { resolveRelationship } from "./src/metadata";
-import { COMMA_SEPARATOR, CopyWriter, NamesCopy, SEPARATOR, namesCopyFor, namesText } from "./src/namesCopy";
+import { LookupDesignSettings, LookupDesignView, SearchRowMode } from "./src/lookupView";
+import { isLookForPlaceholder, lookupStringsFor } from "./src/lookupStrings";
+import { TableLook, resolveRelationship, resolveTableLook } from "./src/metadata";
+import { COMMA_SEPARATOR, CopyWriter, NamesCopy, SEPARATOR, namesCopyFor, namesText, ownNameColumn } from "./src/namesCopy";
 import { CLIENT_MODE_LIMIT, ListColumnsSetting, OptionsQuery, RelatedData, SERVER_PAGE_SIZE, isSearchable, linkTag } from "./src/relatedData";
-import { Strings, stringsFor } from "./src/strings";
+import { isOwnPlaceholder, Strings, stringsFor } from "./src/strings";
 import { LinkChange, SyncEngine } from "./src/syncEngine";
+import { searchKey } from "./src/text";
 import { Item, OptionsMode, RelationshipInfo, compareItems, isGuid, normalizeId } from "./src/types";
-import { MultiSelectView, OptionsStatus } from "./src/view";
+import { ControlView, MultiSelectView, OptionsStatus, ViewCallbacks } from "./src/view";
 
 const CONTROL_NAME = "KV.NToNMultiSelect";
 const SEARCH_DEBOUNCE_MS = 300;
@@ -33,10 +36,10 @@ const SAVE_REPORT_MS = 60_000;
  * written right after it, as with After:
  * - a save a script starts (formContext.data.save(), whatever save mode it passes: the mode only describes the save,
  *   and the script waits for the save to go on, to close the form or call an action);
- * - the auto-save (70), which a script's save with that mode can't be told apart from (owner, 2026-11-06);
+ * - the auto-save (70), which a script's save with that mode can't be told apart from;
  * - a save the form makes because the user leaves the record (auto-save when leaving, also mode 2; "Save and continue"
  *   in the form's prompt): cancelling it shows the form's "Unsaved changes" prompt for a moment and loses where the
- *   user was going (measured live);
+ *   user was going;
  * - a command's save (Deactivate, Assign, Mark complete, Send...), which the control couldn't make again.
  * Decided once per save: the first field of the form whose handler asks (`asker`, its HoldState) uses up the user's click
  * or key, and the other fields of the form get the same answer for that save (see saveDecision). A field that asks again
@@ -62,7 +65,7 @@ function savesBefore(saveMode: number, asker: object): boolean {
     if (before) userSave = null;
     const decision = { saveMode, before, askers: new Set([asker]) };
     saveDecision = decision;
-    // Every OnSave handler of a save runs before this (measured live: they run one after the other, at once).
+    // Every OnSave handler of a save runs before this: they run one after the other, at once.
     setTimeout(() => {
         if (saveDecision === decision) saveDecision = null;
     }, 0);
@@ -87,7 +90,7 @@ let watchingUserSaves = false;
 
 /**
  * The save command a click or a key of the user is, if any: the command bar's Save, Save & Close or Save & New (by
- * their data-id, measured live), or Ctrl+S. (A click on the save status in the form's header doesn't save, measured.)
+ * their data-id), or Ctrl+S. (A click on the save status in the form's header doesn't save.)
  */
 function userSaveKind(event: Event): UserSaveKind | null {
     const key = event as KeyboardEvent;
@@ -102,9 +105,8 @@ function userSaveKind(event: Event): UserSaveKind | null {
     } catch {
         // Not an element.
     }
-    // Only the command bar's own buttons, "<table>|NoRelationship|Form|Mscrm.Form.<table>.Save" (measured live): the
-    // button of a custom command whose id merely holds these words starts a script's save, which goes ahead (safety
-    // review C5).
+    // Only the command bar's own buttons, "<table>|NoRelationship|Form|Mscrm.Form.<table>.Save": the button of a
+    // custom command whose id merely holds these words starts a script's save, which goes ahead.
     const command = /(?:^|\|)Mscrm\.Form\.[^.|]+\.(SaveAndClose|SaveAndNew|Save)\b/.exec(target?.getAttribute("data-id") ?? "")?.[1];
     if (command === "SaveAndClose") return "saveAndClose";
     if (command === "SaveAndNew") return "saveAndNew";
@@ -141,7 +143,13 @@ interface Config {
     subgrids: string[];
     /** Hide the subgrids this control takes the place of (see FormBridge.hideSubgrids). */
     hideSubgrids: boolean;
+    /** The Placeholder setting, or the control's own "Select or search options" in the user's language. */
     placeholder: string;
+    /**
+     * The Placeholder setting is "Look for" (see isLookForPlaceholder): Design = Lookup shows the native lookup's "Look for
+     * <field>" in the user's language; the Classic design shows placeholder, the setting as typed.
+     */
+    lookForPlaceholder: boolean;
     writeSummary: boolean;
     /** "Names separator": between the names in the host column, "; " (default) or ", " (see namesSeparator). */
     namesSeparator: string;
@@ -155,6 +163,8 @@ interface Config {
     openOnClick: boolean;
     /** Each selected value is a link that opens its record in a new tab. */
     openRecords: boolean;
+    /** "Open selected records" = Yes, in a dialog: a click opens the record in a dialog over the form instead. */
+    openRecordsInDialog: boolean;
     /**
      * "Load the list": "atFormLoad" (default) loads the records that can be picked in the background as the form opens,
      * so the list opens at once; "whenOpened" waits until the list is opened or the user types (see warmOptions).
@@ -217,6 +227,11 @@ interface HoldState {
      * it and its links are written, with the other fields of the form whose changes it carries (see BeforeRound).
      */
     before: BeforeRound | null;
+    /**
+     * Links of this field were written in its Before round (see onSettled): names that come out the same are checked
+     * all the same when the copy writes them (see NamesCopy.update). Set again for each round.
+     */
+    roundWrote?: boolean;
     /** The next OnSave is the save the control made again once the links were written: it goes ahead. */
     pass: boolean;
     /** The names that save carried (see savesNames), once its OnSave has run. */
@@ -236,7 +251,11 @@ interface OpenFormResult {
 
 interface XrmGlobal {
     App?: { addGlobalNotification?(notification: object): Promise<string> };
-    Navigation?: { openAlertDialog?(alert: { text: string }): Promise<void> };
+    Navigation?: {
+        openAlertDialog?(alert: { text: string }): Promise<void>;
+        /** Opens a page, here a record's form, in a dialog over the current one ("Open selected records" = In a dialog). */
+        navigateTo?(page: object, options: object): PromiseLike<unknown>;
+    };
     Utility?: { getGlobalContext?(): { getClientUrl(): string; getCurrentAppUrl?(): string } };
 }
 
@@ -293,7 +312,7 @@ const heldSaves = new Map<object, HeldSaveMember[]>();
  * "Write the links" = Before the record is saved: a save of a form whose With the record fields write their links first
  * (see onHeldSave). A handler that a script added to OnSave after a field's last change runs after that field's handler,
  * and can still cancel the save. So the first field of the save adds a handler of its own, which runs after the other
- * handlers of that save (measured live: a handler added while a save's handlers run runs in that save, after them). Only
+ * handlers of that save (a handler added while a save's handlers run runs in that save, after them). Only
  * there is it known whether one of them cancelled the save: if none did, that handler cancels it, the fields' links are
  * written, then the save is made again (see lastWord, finishBefore); if one did, nothing is written. The limit: a
  * handler that another handler adds to OnSave during the same save, after this one was added, runs after it, so its
@@ -396,6 +415,11 @@ interface Held {
      * holder had done then (see readsDone).
      */
     readsAtHold?: number;
+    /**
+     * Set while the removal waits for a read of the saved links that began after a value held back with it was picked
+     * again (see takeBack): how many reads its holder had begun then (see readsBegun).
+     */
+    readsBegunAtTakeBack?: number;
 }
 const heldRemovals = new Map<string, Map<string, Held>>();
 let unloadGuardInstalled = false;
@@ -447,14 +471,6 @@ function wholeNumber(raw: number | null | undefined, fallback: number): number {
     return Math.max(0, Math.floor(raw));
 }
 
-/** Folds case and accents so "resume" finds "Résumé", like the native search. */
-function searchKey(text: string): string {
-    return text
-        .normalize("NFD")
-        .replace(/[̀-ͯ]/g, "") // the accent marks NFD split off the letters
-        .toLowerCase();
-}
-
 /** Errors after which the rest of a batch would only fail the same way: no permission, offline, busy, too slow. */
 function stopsBatch(error: unknown): boolean {
     return isPermissionError(error) || isNetworkError(error) || error instanceof TimeoutError || isServerBusy(error);
@@ -491,9 +507,77 @@ function isWebClient(context: ComponentFramework.Context<IInputs>): boolean {
     }
 }
 
+/** The settings of Design = Lookup, as the form passes them (enums arrive as their value, "0", "1"...). */
+type DesignParameters = Partial<
+    Record<"design" | "checkboxes" | "searchRow" | "searchIcon" | "moreChips" | "showIcon" | "listHeader" | "allowCreate" | "chipColumns" | "chipFormat" | "chipSeparator", { raw?: unknown }>
+>;
+const SEARCH_ROWS: Record<string, SearchRowMode> = { "1": "hover", "2": "click" };
+
+/** "Chip text columns": the logical names typed, as "Columns to show" reads them (commas or semicolons). */
+function chipColumnsOf(raw: unknown): string[] {
+    const names = String(raw ?? "")
+        .split(/[,;]/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+    return [...new Set(names)];
+}
+
+/** "Chip text separator": blank is " - " (", " in brackets); a comma or semicolon gets a space after it, anything else a space each side. */
+function chipSeparatorOf(raw: unknown, brackets: boolean): string {
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (!text) return brackets ? ", " : " - ";
+    return /^[,;]$/.test(text) ? `${text} ` : ` ${text} `;
+}
+
+/**
+ * "Design": null for Classic (the default, the native multi-select choice look), or the Lookup design's own settings:
+ * Checkboxes (Off by default, as in the native lookup), Search row (Always), Magnifier (With the search
+ * row; 1: always, in the bottom corner), +N (On), Table icons (Show), List header (empty: the table's plural name;
+ * "label", in any case: the label of the field on the form, in the user's language; other text instead of it; "blank",
+ * in any case: the header without any text, the count of the records selected staying with checkboxes; "none", in any
+ * case: no header at all), from Show + New button, whether the list keeps the strip at its bottom when it has no
+ * command in it (2: it doesn't), and the chip text (Chip text columns, format and separator: the chips only, never the
+ * names copied into the host column).
+ */
+function readDesign(p: DesignParameters, theme: object | undefined): LookupDesignSettings | null {
+    if (String(p.design?.raw ?? "0") !== "1") return null;
+    const header = typeof p.listHeader?.raw === "string" ? p.listHeader.raw.trim() : "";
+    const noHeader = header.toLowerCase() === "none";
+    const blankHeader = header.toLowerCase() === "blank";
+    const labelHeader = header.toLowerCase() === "label";
+    const chipBrackets = String(p.chipFormat?.raw ?? "0") === "1";
+    return {
+        chipColumns: chipColumnsOf(p.chipColumns?.raw),
+        chipBrackets,
+        chipSeparator: chipSeparatorOf(p.chipSeparator?.raw, chipBrackets),
+        checkboxes: String(p.checkboxes?.raw ?? "0") === "1",
+        searchRow: SEARCH_ROWS[String(p.searchRow?.raw ?? "0")] ?? "always",
+        cornerSearch: String(p.searchIcon?.raw ?? "0") === "1",
+        collapse: String(p.moreChips?.raw ?? "0") !== "1",
+        showIcon: String(p.showIcon?.raw ?? "0") !== "1",
+        headerText: noHeader || blankHeader || labelHeader ? undefined : header || undefined,
+        hideHeader: noHeader,
+        blankHeader,
+        labelHeader,
+        hideEmptyFoot: String(p.allowCreate?.raw ?? "0") === "2",
+        theme,
+    };
+}
+
 export class NToNMultiSelect implements ComponentFramework.StandardControl<IInputs, IOutputs> {
     private context!: ComponentFramework.Context<IInputs>;
-    private view!: MultiSelectView;
+    private view!: ControlView;
+    /** "Design" = Lookup (read once, when the control starts): the LookupDesignView instead of the Classic view. */
+    private lookupDesign = false;
+    /** Design = Lookup, "Chip text columns" (read with the design): the columns each chip shows after the name. */
+    private chipColumns: string[] = [];
+    /**
+     * Design = Lookup shows the related table's plural name (as the heading of the list, without a List header of its
+     * own) or its icon (Table icons = Show): only then are they read (see loadTableLook).
+     */
+    private tableLookWanted = false;
+    /** Design = Lookup: the related table's plural name and icon, once read (see resolveTableLook). */
+    private tableLook: TableLook | null = null;
     private t: Strings = stringsFor(1033);
     private config: Config | null = null;
     /** Null until the first configuration is applied, so that even an empty relationship name gets initialised. */
@@ -604,6 +688,22 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
     private markedPeers = false;
     /** Reads of the saved links this instance has done (see loadSelected): a removal waiting for one counts on it. */
     private readsDone = 0;
+    /** Reads of the saved links this instance has begun (see loadSelected), counted as each begins. */
+    private readsBegun = 0;
+    /** Of the reads of the saved links that came back, the one that began last (its number in readsBegun). */
+    private lastReadBegun = 0;
+    /**
+     * Values picked again while their removal was held back, as other removals held back would go on their strength
+     * (see takeBack). This instance knows them saved only from an earlier read: a read that began after `begun` checks
+     * them first (see relinkTakenBack).
+     */
+    private takenBack = new Map<string, { item: Item; begun: number }>();
+    /** Reads of the saved links asked for that haven't begun yet (see loadSelected: they wait for the writes first). */
+    private readsWaiting = 0;
+    /** Reads of the saved links on their way. */
+    private readsOnTheirWay = 0;
+    /** A read is to begin once the one on its way is back (see takeBack): two at once would throw one answer away. */
+    private readDue = false;
 
     // "Copy names into the host column".
     /**
@@ -680,24 +780,28 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         this.t = stringsFor(context.userSettings?.languageId);
         this.offline = isOffline(context);
         this.webClient = isWebClient(context);
-        this.view = new MultiSelectView(
-            container,
-            {
-                onToggle: (item, select) => this.onToggle([item], select),
-                onToggleAll: (items, select) => this.onToggle(items, select),
-                onSearch: (term) => this.onSearch(term),
-                onOpen: () => void this.ensureOptions(),
-                onLoadMore: () => void this.loadMore(),
-                onDismissError: () => {
-                    this.error = null;
-                    this.render();
-                },
-                onCreate: () => void this.createRecord(),
-                recordUrl: (item) => this.recordUrl(item),
-                onOpenRecord: (item) => void this.openRecord(item),
+        const callbacks: ViewCallbacks = {
+            onToggle: (item, select) => this.onToggle([item], select),
+            onToggleAll: (items, select) => this.onToggle(items, select),
+            onSearch: (term) => this.onSearch(term),
+            onOpen: () => void this.ensureOptions(),
+            onLoadMore: () => void this.loadMore(),
+            onDismissError: () => {
+                this.error = null;
+                this.render();
             },
-            this.t,
-        );
+            onCreate: () => void this.createRecord(),
+            recordUrl: (item) => this.recordUrl(item),
+            onOpenRecord: (item) => void this.openRecord(item),
+        };
+        const theme = (context as unknown as { fluentDesignLanguage?: { tokenTheme?: object } }).fluentDesignLanguage?.tokenTheme;
+        const design = readDesign(context.parameters as unknown as DesignParameters, theme);
+        this.lookupDesign = design !== null;
+        this.chipColumns = design?.chipColumns ?? [];
+        this.tableLookWanted = !!design && (design.showIcon || (!design.headerText && !design.hideHeader && !design.blankHeader && !design.labelHeader));
+        this.view = design
+            ? new LookupDesignView(container, callbacks, this.t, lookupStringsFor(context.userSettings?.languageId), design)
+            : new MultiSelectView(container, callbacks, this.t);
         window.addEventListener("online", this.onOnline);
         liveControls.add(this);
         // Now, while window.Xrm is that of the control's own form (see HostField).
@@ -782,8 +886,25 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
 
     // ---------------------------------------------------------------- configuration & loading
 
+    /**
+     * Design = Lookup: the related table's plural name (the heading of the results list) and its icon. The field works
+     * without them, with its label as the heading and the generic table icon, so a failure is left at that.
+     */
+    private async loadTableLook(client: DataverseClient, table: string, token: number): Promise<void> {
+        try {
+            const look = await resolveTableLook(client, table);
+            if (token !== this.initToken || this.destroyed) return;
+            this.tableLook = look;
+            this.render();
+        } catch {
+            // See above.
+        }
+    }
+
     private readConfig(context: ComponentFramework.Context<IInputs>): Config {
         const p = context.parameters;
+        const placeholder = (p.placeholder?.raw ?? "").trim();
+        const lookFor = isLookForPlaceholder(placeholder);
         return {
             relationshipName: (p.relationshipName?.raw ?? "").trim(),
             filter: (p.filter?.raw ?? "").trim(),
@@ -795,7 +916,11 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
                 .map((s) => s.trim())
                 .filter(Boolean),
             hideSubgrids: String(p.hideSubgrids?.raw ?? "0") === "1",
-            placeholder: (p.placeholder?.raw ?? "").trim() || this.t.placeholder,
+            // Empty, or "Select or search options" typed in English or French: that text in the user's language, in either
+            // design. "Look for" (or "Rechercher"): the Lookup design's "Look for <field>"; the Classic design shows it as
+            // typed, as 1.1.0 did, so that a field set up then doesn't change.
+            placeholder: !placeholder || isOwnPlaceholder(placeholder) ? this.t.placeholder : placeholder,
+            lookForPlaceholder: lookFor,
             writeSummary: String(p.writeSummary?.raw ?? "0") === "1",
             namesSeparator: String(p.namesSeparator?.raw ?? "0") === "1" ? COMMA_SEPARATOR : SEPARATOR,
             allowCreate: String(p.allowCreate?.raw ?? "0") === "1",
@@ -805,7 +930,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             maxSelections: wholeNumber(p.maxSelections?.raw, 0),
             searchMode: String(p.searchMode?.raw ?? "0") === "1" ? "contains" : "startswith",
             openOnClick: String(p.openOnClick?.raw ?? "0") === "1",
-            openRecords: String(p.openRecords?.raw ?? "0") === "1",
+            openRecords: ["1", "2"].includes(String(p.openRecords?.raw ?? "0")),
+            openRecordsInDialog: String(p.openRecords?.raw ?? "0") === "2",
             loadList: String((p as unknown as { loadList?: { raw?: unknown } }).loadList?.raw ?? "0") === "1" ? "whenOpened" : "atFormLoad",
             formSelection: FORM_SELECTIONS[String(p.formSelection?.raw ?? "0")] ?? "no",
             saveMode: SAVE_MODES[String((p as unknown as { saveMode?: { raw?: unknown } }).saveMode?.raw ?? "0")] ?? "atOnce",
@@ -834,6 +960,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             this.relationshipKey = relationshipKey;
             this.optionsKey = optionsKey;
             this.subgridsKey = subgridsKey;
+            // Another relationship may mean another related table: its name and icon are read again (Design = Lookup).
+            this.tableLook = null;
             void this.initialize(context);
             return;
         }
@@ -943,7 +1071,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             if (token !== this.initToken) return;
             this.initRetried = false;
             this.rel = rel;
-            const data = (this.data = new RelatedData(client, rel, this.t.noName));
+            const data = (this.data = new RelatedData(client, rel, this.t.noName, this.lookupDesign, this.chipColumns));
+            if (this.tableLookWanted) void this.loadTableLook(client, rel.targetEntity, token);
             // The form is read from the control's own page, also when a bridge is made later on, while a dialog or a quick
             // create form of the same table is on top (a slow first load, the retry after a passing problem, reconnecting).
             const bridge = new FormBridge(entityName, rel.schemaName, config.subgrids, this.view.element(), rel.selfReferencing ? rel.navigationProperty : null, this.hiddenGrids, this.xrmPage);
@@ -985,6 +1114,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
                     // would take that write for a change made elsewhere and write the same names again (NamesCopy.seen).
                     this.copy = this.startCopy(recordId, this.recordKey(recordId), data);
                 }
+                // The list loads alongside the saved links rather than after them, so it is ready sooner.
+                this.warmOptions(token, true);
                 const loaded = await this.loadSelected(token, false);
                 if (token !== this.initToken) return;
                 if (!loaded && !this.metadataRetried && this.lastLoadError instanceof DataverseError && (this.lastLoadError.status === 400 || this.lastLoadError.status === 404)) {
@@ -1042,7 +1173,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             this.firstLoadDone();
             bridge.watchSubgrids(recordId, this.onSubgridLoad);
             this.render();
-            this.warmOptions(token);
+            // A saved record's list is already on its way, or done (a failure waits for the list to open, as before).
+            if (this.optionsStatus === "idle") this.warmOptions(token);
         } catch (error) {
             if (token !== this.initToken) return;
             this.fatalError = friendlyError(error, this.t, "read");
@@ -1066,10 +1198,15 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
     /**
      * Loads the list in the background so the first open is instant (not for read-only or offline controls). With "Load
      * the list" = When the list is first opened, nothing is loaded now: opening the list or typing in the box loads it
-     * (see ensureOptions), so a form on which nobody picks sends no list request.
+     * (see ensureOptions), so a form on which nobody picks sends no list request. `now`: at once, alongside the read of a
+     * saved record's links, rather than a moment after the control is ready.
      */
-    private warmOptions(token: number): void {
+    private warmOptions(token: number, now = false): void {
         if (this.saveFirst || this.offline || this.readOnly() || this.config?.loadList === "whenOpened") return;
+        if (now) {
+            void this.ensureOptions();
+            return;
+        }
         setTimeout(() => {
             if (token === this.initToken && !this.destroyed) void this.ensureOptions();
         }, 50);
@@ -1098,7 +1235,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const own = hold?.engine === engine ? hold : null;
         // With the record: a save under way (or that reported late) carries changes of this field. Its OnPostSave writes
         // them and stores names that the copy checks, also when the changes were undone since (see onHeldPostSave): the
-        // engine stays for it, kept (see letGoOfHeld, dropKept; safety review of the S01 fix).
+        // engine stays for it, kept (see letGoOfHeld, dropKept).
         const savePending = !!own && !!(own.saving ?? own.lateSaving);
         // Names an earlier save stored, whose check waited for changes this field lets go of now (see onSettled).
         const namesOwed = own?.storedNames !== undefined;
@@ -1110,8 +1247,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // (On a new record, what its first save under way carries counts too, even a pick undone since: see adoptOrphan.)
         // With the record, the released work counts too: the read of the saved links before a required column's last
         // removals, also when those were undone since (a rule hid the field meanwhile). Once it is answered, the copy
-        // checks the names that save stored against the saved links (see finishDetached), as it would for this instance
-        // (re-audit S01).
+        // checks the names that save stored against the saved links (see finishDetached), as it would for this instance.
         if (!savePending && !engine.hasPendingChanges() && !engine.isBusy() && !engine.hasReleasedWork() && engine.carriedByCreate().length === 0) {
             // Nothing is left to write, but the check of names a save stored is still due (it waited for changes let go of
             // now), or a Before round's names are no save's any more: the copy makes the check, or writes them.
@@ -1119,7 +1255,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             if ((namesOwed || roundNames) && recordId && this.copiesNames()) {
                 const names = copy ?? this.startCopy(recordId, this.recordKey(recordId), this.data);
                 if (namesOwed) names?.names.refresh(names.writer, true);
-                else names?.names.update(engine.selected(), names.writer);
+                else names?.names.update(engine.selected(), names.writer, !!own?.roundWrote);
             }
             liveEngines.delete(engine);
             engine.dispose();
@@ -1205,7 +1341,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
      * Takes over picks left by a previous instance of this control on the same unsaved form (see `orphans`), and the
      * form's first save if it is still under way (the field was made again during it: a rule or a script hid and showed
      * it). This instance then follows that save as if it had started it, and links the picks once the record exists;
-     * without it, the record's id would look like another record's and the picks would be let go (fifth audit).
+     * without it, the record's id would look like another record's and the picks would be let go.
      */
     private adoptOrphan(): void {
         const entity = this.bridge?.trackedEntity();
@@ -1253,12 +1389,23 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const data = this.data;
         const recordId = engine?.getRecordId();
         if (!engine || !data || !recordId) return false;
+        this.readsWaiting++;
+        let waiting = true;
         try {
             await this.peersIdle(recordId);
             await engine.whenIdle();
             const version = engine.version;
             const marks = this.staleMarks;
-            const items = await data.loadSelected(recordId);
+            const begun = ++this.readsBegun;
+            waiting = false;
+            this.readsWaiting--;
+            this.readsOnTheirWay++;
+            let items: Item[];
+            try {
+                items = await data.loadSelected(recordId);
+            } finally {
+                this.readsOnTheirWay--;
+            }
             if (token !== this.initToken || engine !== this.engine) return false;
             if (engine.version !== version || engine.isBusy()) {
                 // The user changed something during the read; read again once those writes are done.
@@ -1268,6 +1415,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             const before = engine.selected();
             engine.setConfirmed(items);
             this.readsDone++;
+            this.lastReadBegun = Math.max(this.lastReadBegun, begun);
+            this.relinkTakenBack(engine, begun);
             // Read once the other instances' writes were done, and none of them has changed the links since.
             if (this.staleMarks === marks) this.hostStale = false;
             this.resyncRetries = 0;
@@ -1275,8 +1424,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             if (this.error?.startsWith(this.t.loadSelectedFailed)) this.error = null;
             // Links changed elsewhere (a subgrid, another tab or user): a read-only field shows them but leaves the host
             // column alone, as its user can't edit it (the names copy plug-in, or the next change where the field can be
-            // edited, copies them; safety review C4). Its own changes still finish with their copy (see onSettled).
-            if (isResync && !this.readOnly() && !sameIds(before, engine.selected())) {
+            // edited, copies them). Its own changes still finish with their copy (see onSettled).
+            if (isResync && !this.readOnly() && !sameIdSet(before, engine.selected())) {
                 this.updateSummary();
             }
             this.render();
@@ -1297,6 +1446,13 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             }
             this.render();
             return false;
+        } finally {
+            if (waiting) this.readsWaiting--;
+            // A read due after the one that was on its way (see takeBack) begins once no other is waiting or on its way.
+            if (this.readDue && this.readsWaiting === 0 && this.readsOnTheirWay === 0 && !this.destroyed) {
+                this.readDue = false;
+                void this.loadSelected(this.initToken, true);
+            }
         }
     }
 
@@ -1472,6 +1628,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         this.batchErrors = 0;
         this.batchUnknown = false;
         this.markedPeers = false;
+        if (changed && this.hold?.engine === engine && this.hold.before) this.hold.roundWrote = true;
         if (unknown) {
             // A write may have been saved although it failed: the copy follows the links saved on the server, and the
             // re-read that settles it gets its own retries (see loadSelected).
@@ -1482,11 +1639,15 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // on the page read them again.
         // Write the links = Before, names stored: the save made again once these links are written stores the names.
         const savedWithNames = this.hold?.engine === engine && !!this.hold.before && this.hold.savesNames && !hadErrors;
+        // The record's save stored the names the form showed: once its links are written, they are checked (below).
+        const stored = this.hold?.engine === engine ? this.hold.storedNames : undefined;
+        const namesCheckDue = (stored !== undefined || this.checkNamesLater) && !engine.isBusy() && !engine.hasReleasedWork() && !engine.hasPendingChanges();
         if (changed || unknown) {
             this.scheduleSubgridRefresh();
             // Changes that wait for the next save (made while these were written, or a new record's carried pick taken
             // away meanwhile): the page's names aren't the saved ones, so the copy follows the links saved on the server.
-            if (!unknown && !savedWithNames) this.updateSummary(engine.hasHeldChanges());
+            // Names that come out unchanged are checked all the same (see NamesCopy.update), unless the check below does it.
+            if (!unknown && !savedWithNames) this.updateSummary(engine.hasHeldChanges(), false, changed && !namesCheckDue);
             const recordId = engine.getRecordId();
             if (recordId) this.resyncPeers(this.recordKey(recordId), engine);
         } else if (markedPeers) {
@@ -1506,8 +1667,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // the links saved on the server (one read; a write only when they differ): someone may have changed the links
         // since the form read them (a name added elsewhere would be missing, a removed one back), or a change was undone
         // while that save was on its way.
-        const stored = this.hold?.engine === engine ? this.hold.storedNames : undefined;
-        if ((stored !== undefined || this.checkNamesLater) && !engine.isBusy() && !engine.hasReleasedWork() && !engine.hasPendingChanges()) {
+        if (namesCheckDue) {
             if (this.hold?.engine === engine) this.hold.storedNames = undefined;
             this.checkNamesLater = false;
             checkNames = true;
@@ -1562,7 +1722,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             const checked = engine.takeCheckChange();
             if (away.unknown) away.copy.names.refresh(away.copy.writer);
             else if (away.namesStored) away.copy.names.refresh(away.copy.writer, true);
-            else if (changed) away.copy.names.update(engine.selected(), away.copy.writer);
+            else if (changed) away.copy.names.update(engine.selected(), away.copy.writer, true);
             // With the record, the record's save stored the names of its changes, but they were all refused.
             else if (checked || (away.failures > 0 && engine.isHolding())) away.copy.names.refresh(away.copy.writer);
         }
@@ -1643,39 +1803,44 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
      * with an update of its own. The form is never made dirty, and a new record gets nothing before its first save
      * (its links are written first, then the copy).
      */
-    private updateSummary(force = false, check = false): void {
+    private updateSummary(force = false, check = false, wrote = false): void {
         const engine = this.engine;
         if (!engine || !this.hostCopy()) return;
         if (this.copy) {
             // `force`: read the saved links and write their names even when the page's names haven't changed.
             // `check`: only to make sure names the record's save stored match the saved links (see NamesCopy.refresh).
+            // `wrote`: this field has just written links, so names that come out unchanged are checked all the same
+            // (see NamesCopy.update).
             if (force) this.copy.names.refresh(this.copy.writer, check);
-            else this.copy.names.update(engine.selected(), this.copy.writer);
+            else this.copy.names.update(engine.selected(), this.copy.writer, wrote);
         }
     }
 
     /**
      * "Copy names into the host column" for this field: the setting, unless the field is bound to the record's own name
      * (the table's primary name column of `rel`), whose names would replace the record's name. That column is then never
-     * written, by the copy or by the record's save, and the link requests aren't tagged (safety review C7).
+     * written, by the copy or by the record's save, and the link requests aren't tagged.
      */
     private copiesNames(rel: RelationshipInfo | null = this.rel): boolean {
         if (!this.config?.writeSummary) return false;
         const host = (this.context.parameters.value as unknown as { attributes?: { LogicalName?: string } } | undefined)?.attributes?.LogicalName;
-        const name = rel?.currentNameAttribute;
-        if (!host || !name || host.toLowerCase() !== name.toLowerCase()) return true;
+        const own = ownNameColumn(host, rel);
+        if (!own) return true;
         if (!this.warnedNameColumn) {
             this.warnedNameColumn = true;
-            console.warn(`[${CONTROL_NAME}] The host column ${host} is the record's own name: the names aren't copied into it.`);
+            console.warn(
+                own === "name"
+                    ? `[${CONTROL_NAME}] The host column ${host} is the record's own name: the names aren't copied into it.`
+                    : `[${CONTROL_NAME}] The host column ${host} is a column the record's name is made from: the names aren't copied into it.`,
+            );
         }
         return false;
     }
 
-    /** Whether the field is bound to the record's own name: the table's primary name column (see copiesNames). */
+    /** Whether the field is bound to the record's own name, or a column it is made from (see copiesNames). */
     private boundToRecordName(): boolean {
         const host = (this.context.parameters.value as unknown as { attributes?: { LogicalName?: string } } | undefined)?.attributes?.LogicalName;
-        const name = this.rel?.currentNameAttribute;
-        return !!host && !!name && host.toLowerCase() === name.toLowerCase();
+        return ownNameColumn(host, this.rel) !== null;
     }
 
     /**
@@ -1750,6 +1915,10 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
     private showSaved(engine: SyncEngine | null, version: number | undefined, recordId: string, items: Item[]): void {
         if (this.destroyed || !engine || engine !== this.engine || engine.getRecordId() !== recordId) return;
         if (engine.version !== version || engine.isBusy() || engine.hasPendingChanges()) return;
+        // The links the engine already has: nothing to show, and a read of the saved links on its way stays good (taking
+        // them in would count as a change made during that read, see loadSelected).
+        const known = new Map(engine.confirmedItems().map((item) => [item.id, item.name]));
+        if (known.size === items.length && items.every((item) => known.get(item.id) === item.name)) return;
         const before = engine.selected();
         engine.setConfirmed(items);
         this.resyncRetries = 0;
@@ -1789,7 +1958,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         if (this.recordPeers(this.recordKey(recordId)).length > 0) return;
         // Bound to the record's own name, in an app with "Async save handler" on: a save there builds its request only
         // once the app's OnSave handlers are done, and could carry the names that a change made meanwhile shows in the
-        // column into the record's name (review of the fixes, fourth round). Its changes are saved at once there.
+        // column into the record's name. Its changes are saved at once there.
         if (this.boundToRecordName() && bridge.waitsForSaveHandlers()) return;
         const state: HoldState = { engine, bridge, recordId, host, timing: config.linkTiming, savesNames: this.copiesNames(), saving: null, before: null, pass: false, owner: this };
         const followed = bridge.followSaves(recordId, {
@@ -1848,9 +2017,9 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // Asked first: the user's save command is used up by the first save after it, also when a handler before this
         // one cancelled that save. A validation script that then saves the form itself mustn't find it (see savesBefore).
         const userCommand = state.timing === "before" && savesBefore(saveMode, state);
-        // With the app's "Async save handler" on, a handler can't see another one cancel the save (measured live): the
+        // With the app's "Async save handler" on, a handler can't see another one cancel the save: the
         // links can't go first there without being written for a save that a script cancels, so they follow the
-        // record's save, as with After (owner, 2026-11-06).
+        // record's save, as with After.
         const before = userCommand && !state.bridge.waitsForSaveHandlers();
         // Another Before field of the form started a round in this save, or writes its links and the user saved again:
         // this field's changes go with it, even when a handler between the two cancelled the save (a collecting round's
@@ -1869,8 +2038,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             }
             // The user leaves the record (or a command or a script saves it) while those links are written: this save goes
             // ahead, and nothing is saved again, for any field of the round. Their columns go out of it (the names were for
-            // the save made again), after another field of the form may have looked at what it sends (review of the
-            // fixes, fourth round).
+            // the save made again), after another field of the form may have looked at what it sends.
             const unsaved = state.bridge.followedIsDirty() === true;
             NToNMultiSelect.abandonRound(state.before);
             if (unsaved) NToNMultiSelect.noteWhatSaveSends(key);
@@ -1917,6 +2085,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             // The form never saves the column without Copy names (see HoldState.savesNames), whatever becomes of this save.
             if (!state.savesNames) host.markNever(recordId);
             const member: BeforeMember = { control: this, state, changes, keepOne };
+            state.roundWrote = false;
             if (round) {
                 round.members.push(member);
                 state.before = round;
@@ -1960,8 +2129,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
 
     /**
      * A field's OnSave handler took its column out of the save (the save made again, see finishRound; a kept state
-     * dropping what it held, or a change made while an earlier save is on its way, review of the fixes, third round; a
-     * Before round that a save going ahead ends, fourth round)
+     * dropping what it held, or a change made while an earlier save is on its way; a Before round that a save going
+     * ahead ends)
      * after an After field of the form had looked at what it sends (see onHeldSave): whether it has anything to send is
      * seen again, for the fields that wait for it (settleHeldSaves decides on the last view). Seen through the last of
      * them: the field that took its column out may have let go of the form already (see dropKept). Not for a save that
@@ -2033,8 +2202,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const carried = state.saving ?? state.lateSaving;
         const engine = state.engine;
         engine.dropHeld(carried ? new Set(carried.changes.keys()) : undefined);
-        // The check of names a save stored waited for the changes dropped now (see onSettled): it is made now (safety
-        // review of the S01 fix).
+        // The check of names a save stored waited for the changes dropped now (see onSettled): it is made now.
         if (state.storedNames !== undefined && state.owner && !carried && !engine.isBusy() && !engine.hasReleasedWork() && !engine.hasPendingChanges()) {
             state.storedNames = undefined;
             state.owner.updateSummary(true, true);
@@ -2174,6 +2342,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         if (!state.savesNames) state.host.markNever(state.recordId);
         round.members.push(joiner);
         round.pending.add(state);
+        state.roundWrote = false;
         state.before = round;
         state.engine.release(changes, keepOne);
     }
@@ -2217,7 +2386,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         for (const { state } of round.members) {
             if (state.before !== round) continue;
             state.before = null;
-            if (writing && state.savesNames && !round.pending.has(state) && !round.failedMembers.has(state)) state.owner?.updateSummary();
+            if (writing && state.savesNames && !round.pending.has(state) && !round.failedMembers.has(state)) state.owner?.updateSummary(false, false, !!state.roundWrote);
             state.owner?.render();
         }
         round.pending.clear();
@@ -2247,7 +2416,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             for (const { state } of members) {
                 // No save stores the names of the links that were written (onSettled left them to the save made
                 // again): the copy writes them.
-                if (state.savesNames && !round.failedMembers.has(state)) state.owner?.updateSummary();
+                if (state.savesNames && !round.failedMembers.has(state)) state.owner?.updateSummary(false, false, !!state.roundWrote);
                 state.owner?.render();
             }
             return;
@@ -2286,7 +2455,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
                 else if (copy) copy.names.refresh(copy.writer, true);
             } else if (state.owner) {
                 // It didn't store them: the copy writes them.
-                state.owner.updateSummary();
+                state.owner.updateSummary(false, false, !!state.roundWrote);
             } else if (copy) {
                 // The field is gone and how that save went isn't known: the copy follows the saved links.
                 copy.names.refresh(copy.writer);
@@ -2306,7 +2475,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         hold.owner = null;
         // Write the links = Before: its round ends (see abandonRound). The column holds the round's names, for the save
         // that won't be made again: the form's later saves leave it alone, and the copy writes the names once the links
-        // on their way are done (see finishDetached; safety review of the S01 fix).
+        // on their way are done (see finishDetached).
         if (hold.before) {
             NToNMultiSelect.abandonRound(hold.before);
             if (hold.savesNames) hold.host.markNever(hold.recordId);
@@ -2316,7 +2485,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const carried = hold.saving ?? hold.lateSaving;
         if (carried) {
             // Changes made since that save started can't be saved any more: dropped, and the column shows what the save
-            // carries, no longer as an unsaved change, so the form's later saves leave it alone (review of the fixes).
+            // carries, no longer as an unsaved change, so the form's later saves leave it alone.
             // With the app's "Async save handler" on, that save may still wait for another OnSave handler and build its
             // request only then: when it stores the names, the column stays part of it, with what it carries (its
             // OnPostSave, or dropKept, settles the column).
@@ -2349,7 +2518,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // Writes released before are still on their way: the engine lets go once they are done (see finishDetached).
         if (engine.isBusy() || engine.hasPendingChanges()) return;
         // Failures counted while the field was gone (a refused write, or a failed read of the saved links), reported as
-        // finishDetached does (safety review of the S01 fix).
+        // finishDetached does.
         if (away && away.failures > 0) {
             notifyApp(`${away.t.closedFailures(away.failures, away.label)} ${away.firstError}`);
             away.failures = 0;
@@ -2381,7 +2550,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             return;
         }
         const attempt = this.followNewRecordSave(engine);
-        // Only this save's own cancel: a save made again at once (a script) is another attempt (fourth audit CREATE-02).
+        // Only this save's own cancel: a save made again at once (a script) is another attempt.
         setTimeout(() => {
             if (attempt === this.newSaveAttempt && args.isDefaultPrevented?.() === true) this.onNewRecordSaveFailed(engine);
         }, 0);
@@ -2406,9 +2575,9 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
     /**
      * A new record's save that has said nothing for SAVE_REPORT_MS (an OnSave handler of the app keeps it waiting, or
      * cancelled it unseen): it no longer counts as under way, so a change of the picks counts as unsaved again, and a new
-     * save carries them all. What it carried stays noted (fourth audit CREATE-01): if it is reported saved after all,
+     * save carries them all. What it carried stays noted: if it is reported saved after all,
      * exactly that is linked, and later changes wait for the next save, as when it reports in time. The picks it carried
-     * don't count as unsaved on their own: it may still be sent, and never with the column (fifth audit, see syncHost).
+     * don't count as unsaved on their own: it may still be sent, and never with the column (see syncHost).
      */
     private onNewRecordSaveLate(engine: SyncEngine, attempt: number): void {
         if (attempt !== this.newSaveAttempt || engine !== this.engine || this.destroyed || !this.newSaveInFlight || engine.getRecordId()) return;
@@ -2472,10 +2641,30 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         return !this.webClient || isOffline(this.context);
     }
 
-    /** Opens a selected record in a new tab: Enter on a highlighted chip, and link clicks the view hands over. */
+    /**
+     * Opens a selected record: Enter on a highlighted chip, and link clicks the view hands over. In a dialog over the form
+     * with "Open selected records" = In a dialog (as a lookup can open its record), otherwise in a new tab.
+     */
     private async openRecord(item: Item): Promise<void> {
         const rel = this.rel;
         if (!rel || !isGuid(item.id)) return;
+        const navigation = xrm()?.Navigation;
+        if (this.config?.openRecordsInDialog && typeof navigation?.navigateTo === "function") {
+            try {
+                await navigation.navigateTo({ pageType: "entityrecord", entityName: rel.targetEntity, entityId: item.id }, { target: 2, position: 1 });
+                // The record may have been renamed, deactivated or deleted in the dialog: the values are read again, and
+                // the list too once it has been loaded, as when the list settings change (not offline: it would fail).
+                if (!this.destroyed) {
+                    const warmed = this.optionsStatus !== "idle";
+                    this.resetOptions();
+                    if (warmed && !this.offline) void this.ensureOptions();
+                    this.scheduleResync();
+                }
+            } catch (error) {
+                console.error(`[${CONTROL_NAME}] opening the record ${item.id} in a dialog failed`, error);
+            }
+            return;
+        }
         if (!this.opensRecordsInApp()) {
             const url = this.recordUrl(item);
             // Only noopener and noreferrer: any other window feature makes browsers open a popup window, not a tab.
@@ -2526,6 +2715,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             }
         }
         this.error = null;
+        // A value picked again and taken away again isn't linked again (see relinkTakenBack).
+        if (!select) for (const item of items) this.takenBack.delete(item.id);
         const send = select ? this.takeBack(items) : this.holdBackLast(engine, items);
         const version = engine.version;
         if (send.length) engine.setMany(send, select);
@@ -2548,7 +2739,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
      * keeps them, as leaving an emptied required field without saving does. They are sent once another value is saved,
      * or the field isn't required any more (see releaseHeldBack). Every instance on the page that shows the record
      * shares them (see heldRemovals). A removal that would leave one value waits for a read of the saved links first:
-     * another tab or user may have removed that value since this instance read them. Returns the removals to send now.
+     * another tab or user may have removed that value since this instance read them. So do the removals still held back
+     * when one of their values is picked again (see takeBack). Returns the removals to send now.
      */
     private holdBackLast(engine: SyncEngine, items: Item[]): Item[] {
         const recordId = engine.getRecordId();
@@ -2577,14 +2769,20 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         return send;
     }
 
-    /** Whether a removal this instance holds still waits for a read of the saved links (see holdBackLast). */
+    /** Whether a removal this instance holds still waits for a read of the saved links (see holdBackLast, takeBack). */
     private checksPending(): boolean {
         const held = this.heldHere();
         if (!held) return false;
         for (const entry of held.values()) {
-            if (entry.holder === this && entry.readsAtHold !== undefined && this.readsDone <= entry.readsAtHold) return true;
+            if (entry.holder === this && !this.readSettles(entry)) return true;
         }
         return false;
+    }
+
+    /** Whether the reads a held removal waits for have come back (see holdBackLast, takeBack). */
+    private readSettles(entry: Held): boolean {
+        if (entry.readsAtHold !== undefined && this.readsDone <= entry.readsAtHold) return false;
+        return entry.readsBegunAtTakeBack === undefined || this.lastReadBegun > entry.readsBegunAtTakeBack;
     }
 
     /**
@@ -2609,19 +2807,76 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         return [...found.values()];
     }
 
-    /** Picking a value whose removal is held back keeps it: nothing is sent for it (see holdBackLast). */
+    /**
+     * Picking a value whose removal is held back keeps it: nothing is sent for it (see holdBackLast). The removals this
+     * instance still holds back would then go on its strength (see releaseHeldBack), yet it is known saved only from
+     * this instance's last read: another tab or user may have removed it since. So they wait for a read that begins now,
+     * and a value picked again that the read doesn't find is linked again before they go (see relinkTakenBack).
+     */
     private takeBack(items: Item[]): Item[] {
         const recordId = this.engine?.getRecordId();
         const key = recordId ? this.recordKey(recordId) : null;
         const held = key ? heldRemovals.get(key) : undefined;
         if (!key || !held) return items;
         const send: Item[] = [];
+        const kept: Item[] = [];
         for (const item of items) {
-            if (!held.delete(item.id) || !this.engine?.isSelected(item.id)) send.push(item);
+            if (held.delete(item.id) && this.engine?.isSelected(item.id)) kept.push(item);
+            else send.push(item);
+        }
+        if (kept.length) {
+            let waiting = false;
+            for (const entry of held.values()) {
+                if (entry.holder !== this) continue;
+                entry.readsBegunAtTakeBack = this.readsBegun;
+                waiting = true;
+            }
+            // Nothing goes on their strength (a value picked again alone): no read.
+            if (waiting) {
+                for (const item of kept) this.takenBack.set(item.id, { item, begun: this.readsBegun });
+                // A read that begins from now on: one still waiting to begin does. One on its way began before: another
+                // follows it, rather than running alongside (two at once would throw one answer away, see loadSelected).
+                if (this.readsWaiting === 0) {
+                    if (this.readsOnTheirWay > 0) this.readDue = true;
+                    else void this.loadSelected(this.initToken, true);
+                }
+            }
         }
         if (!held.size) heldRemovals.delete(key);
         this.renderPeers(key);
         return send;
+    }
+
+    /**
+     * After a read of the saved links (`begun`, see loadSelected): the values picked again (see takeBack) that it doesn't
+     * find saved are linked again at once, as the user picked them (also when the read began before the pick: it shows
+     * the value removed by then), so they never leave the field nor stop counting toward Maximum selections; the removals
+     * held back with them go only once one is saved (see survivors). One that a read begun after the pick finds saved is
+     * settled.
+     */
+    private relinkTakenBack(engine: SyncEngine, begun: number): void {
+        if (!this.takenBack.size) return;
+        // Only while removals held back still go on their strength (not once they were picked again too, let go, or sent
+        // because the field isn't required any more): otherwise the read just shows what is saved, as any other.
+        let waiting = false;
+        this.heldHere()?.forEach((entry) => {
+            if (entry.holder === this && entry.readsBegunAtTakeBack !== undefined) waiting = true;
+        });
+        const relink: Item[] = [];
+        for (const [id, taken] of [...this.takenBack]) {
+            if (!waiting) {
+                this.takenBack.delete(id);
+            } else if (!engine.isSelected(id)) {
+                this.takenBack.delete(id);
+                relink.push(taken.item);
+            } else if (begun > taken.begun) {
+                this.takenBack.delete(id);
+            }
+        }
+        if (!relink.length) return;
+        const version = engine.version;
+        engine.setMany(relink, true);
+        if (engine.version !== version) this.markPeersStale(engine);
     }
 
     /**
@@ -2634,13 +2889,16 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const key = recordId ? this.recordKey(recordId) : null;
         const held = key ? heldRemovals.get(key) : undefined;
         if (!engine || !recordId || !key || !held) return;
+        // The form shows another record now (the platform is moving this instance on to it): leaving the record keeps
+        // the values (see handOverHeld), and its column, not found there, doesn't mean it isn't required any more.
+        if (!this.hostField?.isOnForm(recordId)) return;
         const required = this.hostField?.isRequired(recordId);
         const mine: Item[] = [];
         for (const [id, entry] of [...held]) {
             if (entry.holder !== this) continue;
             if (!engine.isSelected(id)) held.delete(id);
-            // Not while it waits for a read of the saved links (see holdBackLast).
-            else if (!required || entry.readsAtHold === undefined || this.readsDone > entry.readsAtHold) mine.push(entry.item);
+            // Not while it waits for a read of the saved links (see holdBackLast, takeBack).
+            else if (!required || this.readSettles(entry)) mine.push(entry.item);
         }
         if (!held.size) heldRemovals.delete(key);
         if (!mine.length) return;
@@ -2658,6 +2916,9 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
      * record takes them over; without one they are dropped, and the values stay on the record (see holdBackLast).
      */
     private handOverHeld(): void {
+        // Values picked again here are this record's (see takeBack): never linked again on another.
+        this.takenBack.clear();
+        this.readDue = false;
         const recordId = this.engine?.getRecordId();
         const key = recordId ? this.recordKey(recordId) : null;
         const held = key ? heldRemovals.get(key) : undefined;
@@ -2673,6 +2934,12 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             // A removal still waiting for a read waits for one of the new holder's.
             if (entry.readsAtHold !== undefined) {
                 entry.readsAtHold = heir.readsDone;
+                heir.scheduleResync();
+            }
+            // Likewise after a value was picked again here: the new holder's read shows whether it is still saved (it
+            // isn't linked again from there, as the pick was this instance's).
+            if (entry.readsBegunAtTakeBack !== undefined) {
+                entry.readsBegunAtTakeBack = heir.readsBegun;
                 heir.scheduleResync();
             }
         }
@@ -2781,7 +3048,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             }
             const saved = result?.savedEntityReference?.[0];
             if (!saved || this.destroyed) return;
-            item = { id: normalizeId(saved.id), name: saved.name || this.t.noName };
+            // The same rule as a read of the links: a name of spaces only shows as (No name).
+            item = { id: normalizeId(saved.id), name: saved.name?.trim() ? saved.name : this.t.noName };
         } catch (error) {
             this.error = `${this.t.createFailed} ${friendlyError(error, this.t, "change")}`;
             this.render();
@@ -2797,10 +3065,11 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // Reload the list so the new record appears in its place in the list's order, if the list offers it.
         this.resetOptions();
         void this.ensureOptions();
-        // Quick create knows nothing of the list's filter, view or FetchXML, so check the new record against them.
-        let offered: boolean;
+        // Quick create knows nothing of the list's filter, view or FetchXML, so check the new record against them (with
+        // Chip text columns, that read also gives its chip text).
+        let offered: Item | null;
         try {
-            offered = await data.isOffered(this.optionsQuery(), item.id);
+            offered = await data.offeredItem(this.optionsQuery(), item.id);
         } catch (error) {
             console.error(`[${CONTROL_NAME}] checking the new record against the list failed`, error);
             this.error = `${this.t.createdNotLinked(item.name)} ${friendlyError(error, this.t, "read")}`;
@@ -2812,7 +3081,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         } else if (!offered) {
             this.error = this.t.createdNotOffered(item.name);
         } else {
-            this.onToggle([item], true);
+            this.onToggle([offered.chipParts ? { ...item, chipParts: offered.chipParts } : item], true);
             return;
         }
         this.render();
@@ -3063,12 +3332,14 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const limit = config && config.selectAllLimit > 0 ? config.selectAllLimit : CLIENT_MODE_LIMIT;
         let canSelectAll = allLoaded && !!config?.showSelectAll && this.shownOptions.length > 0 && this.shownOptions.length <= limit;
         if (canSelectAll && max > 0 && engine) {
-            const extra = this.shownOptions.filter((i) => !engine.occupies(i.id)).length;
+            // Counted as Select all would add them (see onToggle): a removal held back takes its place again once ticked.
+            const held = this.heldHere();
+            const extra = this.shownOptions.filter((i) => !engine.occupies(i.id) || !!held?.has(i.id)).length;
             canSelectAll = occupied + extra <= max;
         }
         const note = max > 0 ? (maxReached ? t.maxReached(max) : t.maxNote(max)) : null;
 
-        // No hint under the field (owner's choice): the field is read-only while offline, and picks held for a save show
+        // No hint under the field: the field is read-only while offline, and picks held for a save show
         // as the form's own unsaved changes.
         const hint: string | null = null;
 
@@ -3076,6 +3347,10 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const fatalError = this.fatalError ?? (this.saveFirst ? t.saveFirst : null);
         // "Open selected records" needs the related table from the metadata, and isn't offered while the control can't work.
         const openRecords = !!config?.openRecords && !!this.rel && !fatalError;
+        // Whether the host column is required now, as the form's asterisk shows it: a business rule or a script may change
+        // it, and the control lifts it itself where the record must be saved first (see syncHost). A few property reads
+        // of the form, no request.
+        const required = !!this.hostField?.isRequired(this.engine?.getRecordId() ?? null);
         this.view.render({
             selected: this.shown(this.cachedSelected),
             pending: this.cachedPending,
@@ -3093,6 +3368,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             disabled: this.readOnly() || this.saveFirst || this.offline,
             label: mode.label || t.relatedRecords,
             placeholder: config?.placeholder ?? t.placeholder,
+            lookForPlaceholder: config?.lookForPlaceholder ?? false,
             error: this.error,
             hint,
             fatalError,
@@ -3100,7 +3376,14 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             openOnClick: !!config?.openOnClick,
             openRecords,
             interceptLinks: openRecords && this.opensRecordsInApp(),
+            openInDialog: openRecords && !!config?.openRecordsInDialog,
             withDetails: !!config && config.listColumns.source !== "none" && this.columnsFound !== false,
+            tablePlural: this.tableLook?.plural || undefined,
+            tableName: this.rel?.targetEntity,
+            tableIconVector: this.tableLook?.iconVector ?? null,
+            chipText: this.data?.chipTextOn === true,
+            maxSelections: max,
+            required,
         });
         this.syncHost();
     }
@@ -3160,7 +3443,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         // The field was hidden and shown again while a save that its earlier instance held changes for may still build
         // its request (Async save handler on, see letGoOfHeld): until that save reports, the column stays as that save
         // is to send it, while it still shows those names and this instance has no change of its own (not after a
-        // Discard, nor once a change is made here; review of the fixes, fourth and fifth rounds).
+        // Discard, nor once a change is made here).
         const keptNames = recordId && !waitingForSave ? this.keptSaveNames(recordId) : undefined;
         if (keptNames !== undefined && host.isDirty(recordId) === true && host.valueOn(recordId) === keptNames) return;
         const releasing = !!hold && !waitingForSave && !justSaved && engine.hasReleasedWork();
@@ -3172,8 +3455,9 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         } else if (recordId && formSelection === "event" && !linking && (items.length > 0 || !host.isRequired(recordId) || releasing)) {
             // (While the changes of a save are written, a required column keeps its names too: the save is done.)
             // The saved selection, once nothing is being written and every outcome is known (null: the column keeps what
-            // it stands for meanwhile).
-            if (!engine.isBusy() && !engine.hasPendingChanges() && !engine.hasUncertain()) items = this.cachedSelected;
+            // it stands for meanwhile). Nor while a removal held back here waits for a read (see checksPending): its
+            // value still counts as selected until the read lets it go.
+            if (!engine.isBusy() && !engine.hasPendingChanges() && !engine.hasUncertain() && !this.checksPending()) items = this.cachedSelected;
             else if (!first) items = null;
         }
         const maxLength = (this.context.parameters.value as unknown as { attributes?: { MaxLength?: number } }).attributes?.MaxLength;
@@ -3196,7 +3480,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             // (nor, without Copy names, those of a save that reports late, see lateSaving: the column stays out of it).
             // With the app's "Async save handler" on, a save that stores the names may still wait for another OnSave
             // handler and build its request only then: the column stays part of it, with what it carries, until it
-            // reports (review of the fixes, third round).
+            // reports.
             const building = !!hold?.saving && hold.saving.names !== undefined && hold.bridge.waitsForSaveHandlers();
             const carried = building ? undefined : hold?.saving?.changes ?? (hold && !hold.savesNames ? hold.lateSaving?.changes : undefined);
             for (const [id, change] of held) {
@@ -3211,12 +3495,12 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         } else if (!recordId && this.config?.saveMode === "withRecord" && !this.newSaveInFlight && !(engine.isHolding() && !engine.hasHeldChanges())) {
             // A new record's picks: unsaved changes of the form until its first save (see onNewRecordSave). Not those that
             // a first save carries that hasn't said how it went (see onNewRecordSaveLate): it may still wait for an OnSave
-            // handler of the app and then send the column with the record (fifth audit); a change made since counts.
+            // handler of the app and then send the column with the record; a change made since counts.
             submit = "dirty";
         }
         // When the names equal the value the form compares the column with (what it read when the record opened, or just
         // after a save, before the links were written; or the column is too short, or two records share a name), the form
-        // can't show the changes as unsaved: they still wait for the next save, like any other (owner, 2026-11-05).
+        // can't show the changes as unsaved: they still wait for the next save, like any other.
         host.show(recordId, text, ids, formSelection === "event" ? { changed, first, quiet: first || linking || waiting, linked: settled } : null, submit);
     }
 
@@ -3244,9 +3528,20 @@ function sameIds(a: Item[], b: Item[]): boolean {
 }
 
 /**
+ * True when both lists hold the same records, whatever their order: a rename that only moves a record in the sorted
+ * list is no change of links (renames are copied by the names copy plug-in's Update step, not by the control).
+ */
+function sameIdSet(a: Item[], b: Item[]): boolean {
+    if (a === b) return true;
+    if (a.length !== b.length) return false;
+    const ids = new Set(a.map((item) => item.id));
+    return b.every((item) => ids.has(item.id));
+}
+
+/**
  * The class of the first copy of this bundle on the page whose code is the same as this copy's, when this copy isn't
  * that one. The platform can load the bundle more than once on a page: when a hidden field is shown again, it adds the
- * bundle again from another address (measured live, fifth audit SAVE-HANDOFF-01), and each load makes its own
+ * bundle again from another address, and each load makes its own
  * copy of every module. Instances of different copies wouldn't see what the instances of a page share here (the picks a
  * hidden field leaves on an unsaved record, the save rounds of a form, writes still on their way), so a later copy makes
  * its instances with the first copy's class (see the constructor). A copy whose class has other code (a newer version

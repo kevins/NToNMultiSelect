@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Microsoft.Crm.Sdk.Messages;
 using Microsoft.Xrm.Sdk;
@@ -22,9 +23,10 @@ namespace NToNMultiSelect.NamesCopy
     /// all active forms, which are cached (see FromCache): it returns at once unless a form has the control on this
     /// relationship with "Copy names into the host column" set to Yes.
     /// Deleting a linked record removes its links without a Disassociate, and renaming one changes no link: two optional
-    /// steps on Delete (PreValidation and PostOperation, see ExecuteDelete) and one on Update (PreOperation, see
-    /// ExecuteUpdate), all synchronous, rebuild the records linked to it. No solution contains them: the steps page
-    /// creates them for each linked table, so that the deletes and updates of every other table pay nothing.
+    /// steps on Delete (PreValidation and PostOperation, see ExecuteDelete) and one on Update (PreOperation, or
+    /// PostOperation with an image of the name for a table whose name Dataverse makes, see ExecuteUpdate), all
+    /// synchronous, rebuild the records linked to it. No solution contains them: the steps page creates them for each
+    /// linked table, so that the deletes and updates of every other table pay nothing.
     /// A failed service call ends the link's transaction, so it is never caught and continued: it is thrown with a
     /// clear message and the link is rolled back. A setting that can't work (the relationship isn't N:N, the host
     /// column isn't text or can't be updated) is found after successful calls only: it is traced and skipped, and the
@@ -35,12 +37,32 @@ namespace NToNMultiSelect.NamesCopy
     {
         /// <summary>
         /// How often the cached form settings and table definitions are checked: a form published or a column changed
-        /// meanwhile counts after this time (see FromCache).
+        /// meanwhile counts after this time (see FromCache). A check is one small request each (see ReadForms and
+        /// CopyPlanOf), so the first link after a quiet spell costs about as much as any other.
         /// </summary>
         private static readonly TimeSpan CacheTime = TimeSpan.FromMinutes(2);
 
-        /// <summary>How long they are kept at most: they are read in full again after this time, whatever the checks found.</summary>
-        private static readonly TimeSpan MaxCacheTime = TimeSpan.FromMinutes(30);
+        /// <summary>
+        /// How long they are kept at most: they are read in full again after this time, whatever the checks found. The
+        /// checks see the changes that count (the forms with the control once any form is published, and Dataverse's
+        /// metadata timestamp), so this is only a safety net, for instance for a form deleted while no other form
+        /// changes: one full read a day in each sandbox worker, not one every half hour.
+        /// </summary>
+        private static readonly TimeSpan MaxCacheTime = TimeSpan.FromHours(24);
+
+        /// <summary>
+        /// How long after the newest form was published the forms check also asks the versions of the forms with the
+        /// control (see ReadForms), whatever the newest version of all forms says. A form's version is given when its row
+        /// is written, not when the change commits, so during a deployment a form can become visible with a version below
+        /// the newest one a check has already seen; changes come in bursts, and this covers them. It counts from the
+        /// newest form's publish time, not from when a sandbox worker first sees it: a worker that starts, reads everything
+        /// in full or links for the first time during a deployment keeps checking the versions, and one that sees a
+        /// change made long ago doesn't. Outside such a time the check is one row. Not covered (systemform has no
+        /// modified time): a form deactivated without a publish while a deployment's change is still to commit, or a
+        /// deployment whose change commits more than SettleTime after the newest form was published; such a change
+        /// counts at the next change of any form, and within a day at most.
+        /// </summary>
+        private static readonly TimeSpan SettleTime = TimeSpan.FromMinutes(30);
 
         /// <summary>The time the caches go by: DateTime.UtcNow. Not read-only, so that it can be replaced.</summary>
         private static Func<DateTime> Clock = () => DateTime.UtcNow;
@@ -50,6 +72,12 @@ namespace NToNMultiSelect.NamesCopy
 
         /// <summary>The copy plans, by organisation, relationship, host table and host columns (see LoadPlan).</summary>
         private static readonly ConcurrentDictionary<string, Cached<CopyPlan>> Plans = new ConcurrentDictionary<string, Cached<CopyPlan>>();
+
+        /// <summary>
+        /// Dataverse's metadata timestamp of each execution, by its service (see CopyPlanOf): read once however many plans
+        /// the execution checks or reads, and dropped with it.
+        /// </summary>
+        private static readonly ConditionalWeakTable<Lazy<IOrganizationService>, Lazy<string>> Stamps = new ConditionalWeakTable<Lazy<IOrganizationService>, Lazy<string>>();
 
         private const int PageSize = 5000;
 
@@ -267,22 +295,33 @@ namespace NToNMultiSelect.NamesCopy
         }
 
         /// <summary>
-        /// The copy settings of the active forms (see LoadForms), from the cache. They are checked with the forms'
-        /// version (see FormsVersion), and read again when it has changed.
+        /// The copy settings of the active forms (see LoadForms), from the cache. They are checked with the newest version
+        /// of all forms (see FormsVersion): one row, which stays cheap after a quiet spell. When it has moved (a form
+        /// published anywhere in the organisation), the versions of the forms with the control (see FormVersions) tell
+        /// whether one of those changed, was added or has gone; only then are the forms read again. Forms without the
+        /// control, published in another solution or by another maker, cost no read.
         /// </summary>
         private static FormSettings ReadForms(IPluginExecutionContext context, Lazy<IOrganizationService> service)
         {
             try
             {
+                // The newest form a check has just read: the full read that follows starts from it.
+                NewestForm newest = null;
                 return FromCache(Forms, context.OrganizationId,
                     () =>
                     {
                         DropOldPlans();
-                        return LoadForms(service.Value);
+                        return LoadForms(service.Value, newest);
                     },
-                    // No form has changed: the same settings, in a new object all the same, so that the routes are
-                    // built again too (see ReadRoutes).
-                    known => FormsVersion(service.Value) == known.Version ? new FormSettings(known.Hosts, known.Version) : null);
+                    // No form with the control has changed: the same settings, in a new object all the same, so that the
+                    // routes are built again too (see ReadRoutes). Within SettleTime of the newest form's publishing, the
+                    // versions are asked even when the newest version hasn't moved.
+                    known =>
+                    {
+                        newest = FormsVersion(service.Value);
+                        if (newest.Version == known.Newest && Clock() >= newest.SettledAt) return new FormSettings(known.Hosts, known.Versions, known.Newest);
+                        return SameVersions(FormVersions(service.Value), known.Versions) ? new FormSettings(known.Hosts, known.Versions, newest.Version) : null;
+                    });
             }
             catch (Exception error)
             {
@@ -332,7 +371,7 @@ namespace NToNMultiSelect.NamesCopy
                 // Deletes of every other table end here, without a service call once the forms and routes are read.
                 if (!ReadRoutes(context, service).TryGetValue(target.LogicalName, out var routes)) return;
                 // The first delete of an operation starts its time here. A later one (a cascade) whose time is up reads
-                // nothing: step 2 would rewrite none of the records it read (safety review P1).
+                // nothing: step 2 would rewrite none of the records it read.
                 if (Clock() > Deadline(context))
                 {
                     tracing.Trace("{0} {1}: the time for the copies of this delete ran out; the records linked to it keep its name until their links next change.",
@@ -464,6 +503,24 @@ namespace NToNMultiSelect.NamesCopy
         }
 
         /// <summary>
+        /// The alias of the image of the name before the update, on the Update step of a table whose name Dataverse makes
+        /// itself (see ExecuteUpdate). The steps page gives the image this alias; the plug-in looks for no other.
+        /// </summary>
+        private const string NameImage = "NToNMultiSelectName";
+
+        /// <summary>
+        /// The tables whose name Dataverse makes itself (fullname), and the columns it makes it from: their Update step is
+        /// filtered on these (see ExecuteUpdate), as the steps page's NAME_PARTS gives them. No names are copied into them
+        /// (see WithTables). Never changed, so it is safe to read from any thread.
+        /// </summary>
+        private static readonly Dictionary<string, string[]> NameParts = new Dictionary<string, string[]>
+        {
+            ["contact"] = new[] { "firstname", "middlename", "lastname" },
+            ["systemuser"] = new[] { "firstname", "middlename", "lastname" },
+            ["lead"] = new[] { "firstname", "middlename", "lastname" },
+        };
+
+        /// <summary>
         /// Renaming a linked record changes none of its links, so the host records linked to it would keep its old
         /// name: a step on Update (synchronous, PreOperation) rebuilds them with the new one. PreOperation, so that the
         /// old name can still be read: an update that doesn't set the name, or sets the one it already has (an import
@@ -473,31 +530,45 @@ namespace NToNMultiSelect.NamesCopy
         /// a service call. The update runs in a transaction: a failed call has ended it, so it is thrown with a clear
         /// message and the rename is rolled back. The records left when the operation's time has passed (see
         /// CopiesTime) keep the old name, which is traced.
+        /// A name Dataverse makes itself is in no update: contact, systemuser and lead make fullname from firstname,
+        /// middlename and lastname, and no update can set it. Their step is PostOperation instead (synchronous, filtered
+        /// on the columns the name is made from: NameParts, into which nothing is copied, so that the plug-in's own writes
+        /// never run it), with the name before the update in a pre-image (NameImage): the new name is read from the saved
+        /// record, and an update that leaves it as it was writes nothing. The rebuilds then read it as any other name, the
+        /// renamed record's own copy too (see CopyIntoTarget), with the same time and messages. In PostOperation without
+        /// that image, nothing is done.
         /// </summary>
         private static void ExecuteUpdate(IServiceProvider serviceProvider, IPluginExecutionContext context)
         {
-            if (context.Stage != 20) return;
+            // In PostOperation, the name before the update: the step of a table whose name Dataverse makes has it.
+            Entity before = null;
+            if (context.Stage == 40 && context.PreEntityImages != null) context.PreEntityImages.TryGetValue(NameImage, out before);
+            if (context.Stage != 20 && before == null) return;
             var target = Input<Entity>(context, "Target");
             if (target == null || target.Id == Guid.Empty || string.IsNullOrEmpty(target.LogicalName)) return;
             var service = SystemService(serviceProvider);
             // Updates of every other table end here, without a service call once the forms and routes are read.
             if (!ReadRoutes(context, service).TryGetValue(target.LogicalName, out var routes)) return;
             var tracing = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
+            // In PostOperation no update holds the name: the step's filtering attributes have chosen the updates.
             var plans = routes.Select(route => CopyPlanOf(context, service, tracing, route.SchemaName, route.Host))
-                .Where(plan => plan != null && plan.OtherTable == target.LogicalName && target.Contains(plan.OtherName))
+                .Where(plan => plan != null && plan.OtherTable == target.LogicalName && (before != null || target.Contains(plan.OtherName)))
                 .ToList();
             if (plans.Count == 0) return;
 
-            // Every plan reads the same column: the table's primary name.
-            var rename = new LinkedName(target.Id.ToString(), target.GetAttributeValue<string>(plans[0].OtherName));
+            // Every plan reads the same column: the table's primary name. In PostOperation the new name is saved already:
+            // nothing is put in place of it (see ReadLinks).
+            var rename = before == null ? new LinkedName(target.Id.ToString(), target.GetAttributeValue<string>(plans[0].OtherName)) : null;
             var work = new List<KeyValuePair<CopyPlan, Guid>>();
             try
             {
                 var saved = ReadOther(service.Value, plans[0], target.Id);
-                // Compared as the copies show them: no name and a blank one are both "(No name)".
-                if (saved == null || new LinkedName(rename.Id, saved.GetAttributeValue<string>(plans[0].OtherName)).Name == rename.Name) return;
-                // A rename within an operation whose time is already up reads no linked records: none would be rewritten
-                // (safety review P1). The time isn't started here, so that the first rename's reads still don't count.
+                // Compared as the copies show them: no name and a blank one are both "(No name)". In PostOperation the
+                // saved name is the new one, and the image holds the old one (without the column when it had none).
+                if (saved == null || new LinkedName(target.Id.ToString(), saved.GetAttributeValue<string>(plans[0].OtherName)).Name ==
+                    (rename ?? new LinkedName(target.Id.ToString(), before.GetAttributeValue<string>(plans[0].OtherName))).Name) return;
+                // A rename within an operation whose time is already up reads no linked records: none would be rewritten.
+                // The time isn't started here, so that the first rename's reads still don't count.
                 var started = StartedDeadline(context);
                 if (started != null && Clock() > started.Value)
                 {
@@ -535,7 +606,7 @@ namespace NToNMultiSelect.NamesCopy
                 }
                 try
                 {
-                    if (plan.Table == target.LogicalName && id == target.Id) CopyIntoTarget(service.Value, plan, target, rename);
+                    if (before == null && plan.Table == target.LogicalName && id == target.Id) CopyIntoTarget(service.Value, plan, target, rename);
                     else Rebuild(service.Value, tracing, plan, id, rename);
                 }
                 catch (Exception error)
@@ -549,7 +620,9 @@ namespace NToNMultiSelect.NamesCopy
         /// <summary>
         /// The copy of the renamed record itself, when a self-referencing relationship links it to itself: put into the
         /// update being saved, rather than written by a second Update of the same record within this one, which would
-        /// change its row version before the first is saved (and fail an update that checks it).
+        /// change its row version before the first is saved (and fail an update that checks it). In PreOperation only:
+        /// in PostOperation the update is saved and changes to its Target are not, so the record is rebuilt like the
+        /// others, by an Update of its host columns.
         /// </summary>
         private static void CopyIntoTarget(IOrganizationService service, CopyPlan plan, Entity target, LinkedName rename)
         {
@@ -579,13 +652,17 @@ namespace NToNMultiSelect.NamesCopy
             CopyPlan plan;
             try
             {
+                // Dataverse's metadata timestamp, read once in this execution however many plans it checks or reads, and
+                // before any of their definitions.
+                var stamp = Stamps.GetValue(service, execution => new Lazy<string>(() => MetadataStamp(execution.Value)));
                 plan = FromCache(Plans,
                     $"{context.OrganizationId}|{relationshipName.ToLowerInvariant()}|{host.Table}|{host.Key}",
-                    () => LoadPlan(service.Value, relationshipName, host.Table, host.Columns, host.Separators),
-                    // A relationship can't change, only be deleted, and neither can whether Dataverse answers
-                    // RetrievePrincipalAccess for a table: only the definitions of the tables and columns are read
-                    // again. A setting that can't work for its relationship or tables stays as it is.
-                    known => known.OtherTable == null ? known : WithTables(service.Value, known, relationshipName, host.Columns, host.Separators, () => known.PrincipalAccess));
+                    () => LoadPlan(service.Value, relationshipName, host.Table, host.Columns, host.Separators, stamp.Value),
+                    // Checked with the timestamp: while it stays the same, so does the plan. Once it has moved, the plan
+                    // is read again in full (in test and production that happens with a deployment): a relationship or a
+                    // table deleted and made again under the same name can link other tables or be owned otherwise, and
+                    // a setting that couldn't work can work now.
+                    known => stamp.Value == known.MetadataStamp ? known : null);
             }
             catch (Exception error)
             {
@@ -770,13 +847,16 @@ namespace NToNMultiSelect.NamesCopy
             }
         }
 
-        /// <summary>The copy settings of the active forms, and the forms' version they were read at (see FormsVersion).</summary>
+        /// <summary>
+        /// The copy settings of the active forms, and the version of each form they were read from (see FormVersions).
+        /// </summary>
         private sealed class FormSettings
         {
-            public FormSettings(IReadOnlyDictionary<string, Host[]> hosts, long version)
+            public FormSettings(IReadOnlyDictionary<string, Host[]> hosts, IReadOnlyDictionary<Guid, long> versions, long newest)
             {
                 Hosts = hosts;
-                Version = version;
+                Versions = versions;
+                Newest = newest;
             }
 
             /// <summary>
@@ -785,38 +865,54 @@ namespace NToNMultiSelect.NamesCopy
             /// </summary>
             public IReadOnlyDictionary<string, Host[]> Hosts { get; }
 
+            /// <summary>By form id: the version of each active form with the control that the settings come from.</summary>
+            public IReadOnlyDictionary<Guid, long> Versions { get; }
+
+            /// <summary>The newest version of all forms when the settings were read or last checked (see FormsVersion).</summary>
+            public long Newest { get; }
+        }
+
+        /// <summary>The newest version of all forms, and from when it alone checks the settings (see SettleTime).</summary>
+        private sealed class NewestForm
+        {
+            public NewestForm(long version, DateTime settledAt)
+            {
+                Version = version;
+                SettledAt = settledAt;
+            }
+
             public long Version { get; }
+            public DateTime SettledAt { get; }
         }
 
         /// <summary>
-        /// The newest version of all forms, one row: every form created, published, activated or deactivated gets a
-        /// newer one. A deleted form doesn't change it (unless it was the newest), and counts at the next full load
-        /// (see MaxCacheTime).
+        /// The newest version of all forms, and the time that form was published, one row: every form created, published,
+        /// activated or deactivated gets a newer version. A deleted form doesn't change it (unless it was the newest): it
+        /// counts at the next change of any form, and within a day at most (see MaxCacheTime). Cheap even when it hasn't
+        /// run for a while, unlike a query that joins the forms to their controls.
         /// </summary>
-        private static long FormsVersion(IOrganizationService service)
+        private static NewestForm FormsVersion(IOrganizationService service)
         {
-            var query = new QueryExpression("systemform") { ColumnSet = new ColumnSet("versionnumber"), TopCount = 1 };
+            var query = new QueryExpression("systemform") { ColumnSet = new ColumnSet("versionnumber", "publishedon"), TopCount = 1 };
             query.AddOrder("versionnumber", OrderType.Descending);
-            return service.RetrieveMultiple(query).Entities.FirstOrDefault()?.GetAttributeValue<long>("versionnumber") ?? 0;
+            var form = service.RetrieveMultiple(query).Entities.FirstOrDefault();
+            var published = form?.GetAttributeValue<DateTime?>("publishedon");
+            return new NewestForm(form?.GetAttributeValue<long>("versionnumber") ?? 0, published.HasValue ? published.Value + SettleTime : DateTime.MinValue);
         }
 
         /// <summary>
-        /// The copy settings of all active forms of the organisation (see FormSettings). One query for every table, so
-        /// that a link of any other relationship costs a dictionary lookup. The forms' version is read first, so that a
-        /// form published while they are read counts at the next check.
+        /// The active forms that use a control of that name, with `columns`, each once. Found through the dependencies
+        /// Dataverse keeps of each form on its controls rather than by searching the XML of every form, which can take
+        /// most of a second in an environment with many forms. RetrieveMultiple returns the published forms; an inactive
+        /// form (formactivationstate 0) isn't shown to anyone, so its settings don't count.
+        /// Page after page: Dataverse returns at most PageSize rows at a time. In the order of the forms' ids, so that
+        /// each page starts after the last form of the one before.
         /// </summary>
-        private static FormSettings LoadForms(IOrganizationService service)
+        private static List<Entity> FormsWithTheControl(IOrganizationService service, params string[] columns)
         {
-            var version = FormsVersion(service);
-            // The forms that use a control of that name, found through the dependencies Dataverse keeps of each form on
-            // its controls rather than by searching the XML of every form, which can take most of a second in an
-            // environment with many forms. RetrieveMultiple returns the published form XML; an inactive form
-            // (formactivationstate 0) isn't shown to anyone, so its settings don't count.
-            // Page after page: Dataverse returns at most PageSize rows at a time. In the order of the forms' ids, so that
-            // each page starts after the last form of the one before.
             var query = new QueryExpression("systemform")
             {
-                ColumnSet = new ColumnSet("objecttypecode", "formxml"),
+                ColumnSet = new ColumnSet(columns),
                 PageInfo = new PagingInfo { Count = PageSize, PageNumber = 1 },
             };
             query.AddOrder("formid", OrderType.Ascending);
@@ -835,9 +931,42 @@ namespace NToNMultiSelect.NamesCopy
                 query.PageInfo.PageNumber++;
                 query.PageInfo.PagingCookie = page.PagingCookie;
             }
+            // A form comes once for each dependency found: one on another control of that name too (ITAintBoring's).
+            return forms.GroupBy(form => form.Id).Select(rows => rows.First()).ToList();
+        }
+
+        private static Dictionary<Guid, long> VersionsOf(IEnumerable<Entity> forms)
+        {
+            return forms.ToDictionary(form => form.Id, form => form.GetAttributeValue<long>("versionnumber"));
+        }
+
+        /// <summary>
+        /// The version of each active form with the control, without their XML: asked once the newest version of all
+        /// forms has moved (see ReadForms). A form with the control that is published, activated, deactivated, deleted,
+        /// given the control or relieved of it changes it; forms without the control (published in another solution,
+        /// by another maker) don't.
+        /// </summary>
+        private static Dictionary<Guid, long> FormVersions(IOrganizationService service)
+        {
+            return VersionsOf(FormsWithTheControl(service, "versionnumber"));
+        }
+
+        private static bool SameVersions(IReadOnlyDictionary<Guid, long> now, IReadOnlyDictionary<Guid, long> known)
+        {
+            return now.Count == known.Count && now.All(form => known.TryGetValue(form.Key, out var version) && version == form.Value);
+        }
+
+        /// <summary>
+        /// The copy settings of all active forms of the organisation (see FormSettings). One query for every table, so
+        /// that a link of any other relationship costs a dictionary lookup. The newest version of all forms is read
+        /// first (or comes from the check that just read it), and the versions of the forms with the control come with
+        /// their XML, from the same query: a form published while they are read counts at the next check.
+        /// </summary>
+        private static FormSettings LoadForms(IOrganizationService service, NewestForm newest = null)
+        {
+            var version = (newest ?? FormsVersion(service)).Version;
+            var forms = FormsWithTheControl(service, "objecttypecode", "formxml", "versionnumber");
             var hosts = forms
-                // A form comes once for each dependency found: one on another control of that name too (ITAintBoring's).
-                .GroupBy(form => form.Id).Select(rows => rows.First())
                 .SelectMany(form => NamesCopyHelpers.ParseFormXml(form.GetAttributeValue<string>("formxml")).Select(setting => new
                 {
                     Relationship = setting.RelationshipName.ToLowerInvariant(),
@@ -860,7 +989,7 @@ namespace NToNMultiSelect.NamesCopy
                                 ? NamesCopyHelpers.CommaSeparator : NamesCopyHelpers.Separator).ToArray());
                     })
                     .ToArray());
-            return new FormSettings(hosts, version);
+            return new FormSettings(hosts, VersionsOf(forms), version);
         }
 
         /// <summary>A host column, its maximum length, whether it has column security, and the separator of its names.</summary>
@@ -903,27 +1032,37 @@ namespace NToNMultiSelect.NamesCopy
             public string OtherTable { get; set; }
             public string OtherId { get; set; }
             public string OtherName { get; set; }
+
+            /// <summary>Dataverse's metadata timestamp, read before the definitions the plan was made from (see MetadataStamp).</summary>
+            public string MetadataStamp { get; set; }
         }
 
-        private static CopyPlan Skipped(string table, string problem)
+        private static CopyPlan Skipped(string table, string problem, string stamp)
         {
-            return new CopyPlan { Table = table, Problems = new[] { problem } };
+            return new CopyPlan { Table = table, Problems = new[] { problem }, MetadataStamp = stamp };
         }
 
-        private static CopyPlan LoadPlan(IOrganizationService service, string relationshipName, string table, string[] columns, string[] separators)
+        /// <summary>
+        /// The copy plan of a host and relationship, read in full. `stamp` is Dataverse's metadata timestamp when a check
+        /// has just read it; otherwise it is read here.
+        /// </summary>
+        private static CopyPlan LoadPlan(IOrganizationService service, string relationshipName, string table, string[] columns, string[] separators,
+            string stamp = null)
         {
             var into = ColumnNames(table, columns);
+            // First, so that a definition changed while the plan is made counts at the next check.
+            stamp = stamp ?? MetadataStamp(service);
             var relationship = ((RetrieveRelationshipResponse)service.Execute(
                 new RetrieveRelationshipRequest { Name = relationshipName })).RelationshipMetadata as ManyToManyRelationshipMetadata;
             if (relationship == null)
             {
-                return Skipped(table, $"{relationshipName} is not an N:N relationship: nothing is copied into {into}.");
+                return Skipped(table, $"{relationshipName} is not an N:N relationship: nothing is copied into {into}.", stamp);
             }
             // The side the control reads: Entity1 when the table is on both sides (a self-referencing relationship).
             var first = relationship.Entity1LogicalName == table;
             if (!first && relationship.Entity2LogicalName != table)
             {
-                return Skipped(table, $"{relationshipName} doesn't link {table}: nothing is copied into {into}.");
+                return Skipped(table, $"{relationshipName} doesn't link {table}: nothing is copied into {into}.", stamp);
             }
             var links = new CopyPlan
             {
@@ -933,25 +1072,26 @@ namespace NToNMultiSelect.NamesCopy
                 OtherAttribute = first ? relationship.Entity2IntersectAttribute : relationship.Entity1IntersectAttribute,
                 OtherTable = first ? relationship.Entity2LogicalName : relationship.Entity1LogicalName,
             };
-            return WithTables(service, links, relationshipName, columns, separators, () => SupportsPrincipalAccess(service, table));
+            return WithTables(service, links, relationshipName, columns, separators, () => SupportsPrincipalAccess(service, table), stamp);
         }
 
         /// <summary>
         /// The plan of `links` (the host table and what the relationship links) with what the definitions of its tables
         /// and host columns say now, from one metadata query. `principalAccess` is asked last, once both tables are found.
+        /// `stamp` is Dataverse's metadata timestamp, read before (see MetadataStamp).
         /// </summary>
-        private static CopyPlan WithTables(IOrganizationService service, CopyPlan links, string relationshipName, string[] columns, string[] separators, Func<bool> principalAccess)
+        private static CopyPlan WithTables(IOrganizationService service, CopyPlan links, string relationshipName, string[] columns, string[] separators, Func<bool> principalAccess, string stamp)
         {
             var table = links.Table;
             var into = ColumnNames(table, columns);
             var tables = TableMetadata(service, new[] { table, links.OtherTable }.Distinct().ToArray(), columns);
             if (!tables.TryGetValue(table, out var host) || !tables.TryGetValue(links.OtherTable, out var other))
             {
-                return Skipped(table, $"The tables of {relationshipName} were not found: nothing is copied into {into}.");
+                return Skipped(table, $"The tables of {relationshipName} were not found: nothing is copied into {into}.", stamp);
             }
             if (other.PrimaryNameAttribute == null)
             {
-                return Skipped(table, $"{links.OtherTable} has no primary name column: nothing is copied into {into}.");
+                return Skipped(table, $"{links.OtherTable} has no primary name column: nothing is copied into {into}.", stamp);
             }
 
             var copies = new List<HostColumn>();
@@ -962,8 +1102,11 @@ namespace NToNMultiSelect.NamesCopy
                 var maxLength = (attribute as StringAttributeMetadata)?.MaxLength ?? (attribute as MemoAttributeMetadata)?.MaxLength;
                 if (attribute == null) problems.Add($"{table}.{column} doesn't exist: nothing is copied into it.");
                 // The record's own name: each link would replace it, and the plug-in's own write of it would run the Update
-                // step of a linked table (filtered on that name), one rename after another (safety review P7).
+                // step of a linked table (filtered on that name), one rename after another.
                 else if (column == host.PrimaryNameAttribute) problems.Add($"{table}.{column} is the table's primary name column: nothing is copied into it.");
+                // The same for a column the name of contact, systemuser or lead is made from: their Update step is filtered
+                // on those columns (see NameParts).
+                else if (NameParts.TryGetValue(table, out var parts) && parts.Contains(column)) problems.Add($"{table}.{column} is a column the table's name is made from: nothing is copied into it.");
                 else if (!(attribute is StringAttributeMetadata) && !(attribute is MemoAttributeMetadata)) problems.Add($"{table}.{column} is not a text column: nothing is copied into it.");
                 // Its Update would fail and roll every link of the relationship back. SourceType 0 is a simple column;
                 // above 0 (calculated, rollup, formula) Dataverse computes the value itself.
@@ -988,7 +1131,18 @@ namespace NToNMultiSelect.NamesCopy
                 OtherTable = links.OtherTable,
                 OtherId = other.PrimaryIdAttribute,
                 OtherName = other.PrimaryNameAttribute,
+                MetadataStamp = stamp,
             };
+        }
+
+        /// <summary>
+        /// Dataverse's metadata timestamp (RetrieveTimestamp): one small request, whose answer moves whenever a table, a
+        /// column or a relationship changes. A copy plan keeps the one read before its definitions (see LoadPlan), and is
+        /// read again only once it has moved (see CopyPlanOf).
+        /// </summary>
+        private static string MetadataStamp(IOrganizationService service)
+        {
+            return ((RetrieveTimestampResponse)service.Execute(new RetrieveTimestampRequest())).Timestamp;
         }
 
         /// <summary>
@@ -1144,8 +1298,8 @@ namespace NToNMultiSelect.NamesCopy
 
         /// <summary>
         /// The value kept under `key`. CacheTime after it was loaded or last checked, the first thread to find it so
-        /// checks it with `renew` (one quick query at most): the value to keep (the same one, or one read again in
-        /// part), or null when it is out of date. It is loaded in full instead when `renew` gives null or there is
+        /// checks it with `renew` (one small request): the value to keep (the same one, or the same content in a new
+        /// object), or null when it is out of date, and `load` then reads it in full. It is loaded in full instead when `renew` gives null or there is
         /// none, and once MaxCacheTime has passed since its last full load. The other threads keep the old value
         /// meanwhile instead of all sending the same query at once (every link in the environment reads the forms). The
         /// new value replaces the old one in one step, so other threads read either. With no value at all, each thread

@@ -19,7 +19,7 @@
 
     var CONTROL = "KV.NToNMultiSelect";
     var BUNDLE = "cc_KV.NToNMultiSelect/bundle.js";
-    var VERSION = "1.1.0";
+    var VERSION = "1.2.0";
     var STATE_KEY = "__pcfLoader:" + CONTROL;
     var REMOUNTS_KEY = "__pcfRemounts:" + CONTROL;
 
@@ -141,17 +141,28 @@
         var failed = doc.querySelectorAll('.customControl.inError[data-id$=".fieldControl_container_error"]');
         var tries = host[REMOUNTS_KEY] || (host[REMOUNTS_KEY] = {});
         for (var i = 0; i < failed.length; i++) {
-            var dataId = failed[i].getAttribute("data-id") || "";
-            var name = dataId.slice(0, dataId.length - ".fieldControl_container_error".length);
-            if (!name || (onlyNames.length && onlyNames.indexOf(name) < 0 && onlyNames.indexOf(columnOf(formContext, name)) < 0)) {
-                continue;
+            // One control that can't be handled (the form closing meanwhile) doesn't keep the others from their retry.
+            try {
+                var dataId = failed[i].getAttribute("data-id") || "";
+                var name = dataId.slice(0, dataId.length - ".fieldControl_container_error".length);
+                // Compared in lower case: logical names are, and a maker may type the schema name (Prefix_Column).
+                if (
+                    !name ||
+                    (onlyNames.length &&
+                        onlyNames.indexOf(name.toLowerCase()) < 0 &&
+                        onlyNames.indexOf(String(columnOf(formContext, name)).toLowerCase()) < 0)
+                ) {
+                    continue;
+                }
+                var key = name + "|" + (formContext.data && formContext.data.entity ? formContext.data.entity.getId() : "");
+                tries[key] = (tries[key] || 0) + 1;
+                if (tries[key] > 2) {
+                    continue;
+                }
+                remount(formContext, name);
+            } catch (e) {
+                // The form was closed in the meantime.
             }
-            var key = name + "|" + (formContext.data && formContext.data.entity ? formContext.data.entity.getId() : "");
-            tries[key] = (tries[key] || 0) + 1;
-            if (tries[key] > 2) {
-                continue;
-            }
-            remount(formContext, name);
         }
     }
 
@@ -174,7 +185,11 @@
         control.setVisible(false);
         // Give the form one render pass with the control removed, otherwise the two updates are batched.
         host.setTimeout(function () {
-            control.setVisible(true);
+            try {
+                control.setVisible(true);
+            } catch (e) {
+                // The form was closed in the meantime.
+            }
         }, 200);
     }
 
@@ -188,9 +203,14 @@
          */
         onLoad: function (executionContext) {
             var formContext = executionContext && executionContext.getFormContext ? executionContext.getFormContext() : null;
-            var names = Array.prototype.slice.call(arguments, 1).filter(function (n) {
-                return typeof n === "string" && n;
-            });
+            var names = Array.prototype.slice
+                .call(arguments, 1)
+                .filter(function (n) {
+                    return typeof n === "string" && n.trim();
+                })
+                .map(function (n) {
+                    return n.trim().toLowerCase();
+                });
             load().then(
                 function () {
                     if (!formContext) return;

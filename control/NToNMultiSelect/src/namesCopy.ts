@@ -1,7 +1,28 @@
 import { DataverseError } from "./dataverse";
 import { SavedHost } from "./relatedData";
 import { cutText } from "./text";
-import { Item, compareItems } from "./types";
+import { Item, RelationshipInfo, compareItems } from "./types";
+
+/**
+ * The tables whose name Dataverse makes from other columns (fullname), and those columns: the names copy plug-in writes
+ * no names into them (its NameParts), and neither does the control.
+ */
+const NAME_PARTS: Record<string, string[]> = {
+    contact: ["firstname", "middlename", "lastname"],
+    systemuser: ["firstname", "middlename", "lastname"],
+    lead: ["firstname", "middlename", "lastname"],
+};
+
+/**
+ * Whether `host` is the record's own name ("name": the table's primary name column) or a column Dataverse makes that
+ * name from ("part"), which the names copy must never replace; null otherwise, or while the relationship is unknown.
+ */
+export function ownNameColumn(host: string | undefined, rel: Pick<RelationshipInfo, "currentEntity" | "currentNameAttribute"> | null | undefined): "name" | "part" | null {
+    if (!host || !rel) return null;
+    const column = host.toLowerCase();
+    if (rel.currentNameAttribute && column === rel.currentNameAttribute.toLowerCase()) return "name";
+    return NAME_PARTS[rel.currentEntity?.toLowerCase()]?.includes(column) ? "part" : null;
+}
 
 /** How the names are joined in the host column, e.g. "API design; Automation" (see the "Names separator" setting). */
 export const SEPARATOR = "; ";
@@ -106,13 +127,22 @@ export class NamesCopy {
         if (!this.writing) void this.run();
     }
 
-    /** Copies the names of `selected`; call it once their links are saved. */
-    public update(selected: Item[], writer: CopyWriter): void {
+    /**
+     * Copies the names of `selected`; call it once their links are saved. `wrote`: the page has just written links of
+     * the record (with Copy names, its link requests tell the names copy plug-in to leave the column to the page):
+     * names that come out the same as the column's are still checked against the links saved on the server (one read,
+     * a write only when they differ). The page's names leave out what changed elsewhere since it read the links, and
+     * other links can give the same text (a list cut at the column's length, two records of the same name).
+     */
+    public update(selected: Item[], writer: CopyWriter, wrote = false): void {
         this.wanted = namesText(selected, writer.maxLength, writer.separator);
-        this.writer = writer;
         // While a write is on its way, the update waits for it, whatever its names: it may go back to what the
         // column held before that write.
-        if (this.writing || this.wanted !== this.saved) {
+        // A check after the page's own link writes is not quiet (see refresh): it may find the column out of date and
+        // put it right, which is lost if the page closes meanwhile.
+        if (this.writing || this.wanted !== this.saved || (wrote && (!!writer.readHostAndLinks || !!writer.readSaved))) {
+            // Kept only while there is work for it: the writer holds on to the field that made it (see copies).
+            this.writer = writer;
             this.pending = true;
             this.quiet = false;
             if (!this.writing) void this.run();

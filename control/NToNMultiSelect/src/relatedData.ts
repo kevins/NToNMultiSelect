@@ -1,4 +1,4 @@
-import { CollectionPage, DataverseClient, isAlreadyAssociated, isNotFound, odataString } from "./dataverse";
+import { CollectionPage, DataverseClient, DataverseError, isAlreadyAssociated, isNotFound, odataString } from "./dataverse";
 import { FetchCondition, FetchTerm, QueryConfigError, buildListFetch, firstPageFetch, nextPageFetch, readFetchSetting } from "./fetchQuery";
 import { ListColumn, ListColumnSource, resolveListColumns, resolveView } from "./metadata";
 import { cutText, oneLine } from "./text";
@@ -100,17 +100,74 @@ export class RelatedData {
         private readonly client: DataverseClient,
         public readonly rel: RelationshipInfo,
         private readonly noName = "(No name)",
+        /** Design = Lookup: also keep the values under each option one by one (Item.detailParts), one line each. */
+        private readonly withDetailParts = false,
+        /** Design = Lookup, "Chip text columns": the logical names of the columns each chip shows after the name. */
+        private readonly chipColumnNames: string[] = [],
     ) {}
+
+    /** The chip text columns, checked against the table once (see chipColumns). */
+    private chips?: Promise<ListColumn[]>;
+    /** A read with the chip text columns was refused where the same read without them works: they are left out since. */
+    private chipsOff = false;
+
+    /**
+     * Whether the chips show their chip text columns: some are set, and no read has turned them off (see withChips). Off,
+     * every chip shows its name alone, also a record read with them before they were turned off.
+     */
+    public get chipTextOn(): boolean {
+        return this.chipColumnNames.length > 0 && !this.chipsOff;
+    }
+
+    /**
+     * "Chip text columns", checked as "Columns to show" are (resolveListColumns): a name the table doesn't have, or a
+     * column that can't be shown, leaves them all out, with a warning in the console. The chips then show the names
+     * alone, and nothing else changes.
+     */
+    private chipColumns(): Promise<ListColumn[]> {
+        if (!this.chipColumnNames.length || this.chipsOff) return Promise.resolve(NO_COLUMNS);
+        this.chips ??= resolveListColumns(this.client, this.rel, "typed", this.chipColumnNames, "").catch((error: unknown) => {
+            // A passing problem (the network) is tried again at the next read; a setting that names no such column isn't.
+            if (!(error instanceof QueryConfigError)) this.chips = undefined;
+            console.warn(`[NToNMultiSelect] Chip text columns (${this.chipColumnNames.join(", ")}) can't be shown: the chips show the names alone.`, error);
+            return NO_COLUMNS;
+        });
+        return this.chips;
+    }
+
+    /**
+     * Runs a read with the chip text columns, and once more without them when Dataverse refuses it (400), or when they
+     * make a list's address too long, but it works without them: they are then left out for good. A chip text column
+     * never keeps the field or its list from loading. Without chip text columns the read starts at once, as it always did.
+     */
+    private async withChips<T>(read: (chips: ListColumn[]) => Promise<T>): Promise<T> {
+        if (!this.chipColumnNames.length || this.chipsOff) return read(NO_COLUMNS);
+        const chips = await this.chipColumns();
+        if (!chips.length) return read(NO_COLUMNS);
+        try {
+            return await read(chips);
+        } catch (error) {
+            const refused = error instanceof DataverseError && error.status === 400;
+            const tooLong = error instanceof QueryConfigError && error.problem.kind === "tooLong";
+            if (!refused && !tooLong) throw error;
+            const result = await read(NO_COLUMNS);
+            this.chipsOff = true;
+            console.warn(`[NToNMultiSelect] Chip text columns (${this.chipColumnNames.join(", ")}) were refused by Dataverse: the chips show the names alone.`, error);
+            return result;
+        }
+    }
 
     /** All target rows currently associated with the record (no filter: inactive related rows still show as selected). */
     public async loadSelected(recordId: string, signal?: AbortSignal): Promise<Item[]> {
         const { currentEntitySet, navigationProperty, targetIdAttribute, targetNameAttribute } = this.rel;
-        // Ordered by name and id: paging over a non-unique order can skip or repeat rows.
-        const path =
-            `${currentEntitySet}(${recordId})/${navigationProperty}` +
-            `?$select=${targetIdAttribute},${targetNameAttribute}&$orderby=${targetNameAttribute} asc,${targetIdAttribute} asc`;
-        const rows = await this.client.getAll<Record<string, unknown>>(path, { maxPageSize: 5000, signal });
-        return rows.map((row) => this.toItem(row));
+        return this.withChips(async (chips) => {
+            // Ordered by name and id: paging over a non-unique order can skip or repeat rows.
+            const select = [targetIdAttribute, targetNameAttribute, ...chips.map((c) => c.property)].join(",");
+            const path = `${currentEntitySet}(${recordId})/${navigationProperty}` + `?$select=${select}&$orderby=${targetNameAttribute} asc,${targetIdAttribute} asc`;
+            const formatted = chips.some((c) => c.formatted) ? { prefer: [FORMATTED_ANNOTATIONS] } : {};
+            const rows = await this.client.getAll<Record<string, unknown>>(path, { maxPageSize: 5000, signal, ...formatted });
+            return rows.map((row) => this.toItem(row, NO_COLUMNS, chips));
+        });
     }
 
     /**
@@ -125,15 +182,20 @@ export class RelatedData {
             if (view && !nextLink) void resolveView(this.client, this.rel.targetEntity, view, query.columns.source === "view").catch(() => undefined);
             columns = await resolveListColumns(this.client, this.rel, query.columns.source, query.columns.names, query.view);
         }
+        // The chip text columns are read with the list, so a record picked from it shows them on its chip at once.
+        return this.withChips((chips) => this.loadOptionsWith(query, columns, chips, searchTerm, pageSize, nextLink, signal));
+    }
+
+    private async loadOptionsWith(query: OptionsQuery, columns: ListColumn[], chips: ListColumn[], searchTerm: string, pageSize: number, nextLink: string | null, signal?: AbortSignal): Promise<OptionsPage> {
         if (query.view.trim() || query.fetchXml.trim()) {
-            return this.loadFetchOptions(query, columns, searchTerm, pageSize, nextLink, signal);
+            return this.loadFetchOptions(query, columns, chips, searchTerm, pageSize, nextLink, signal);
         }
-        const page: CollectionPage<Record<string, unknown>> = await this.client.getPage<Record<string, unknown>>(nextLink ?? this.optionsPath(query, searchTerm, columns), {
+        const page: CollectionPage<Record<string, unknown>> = await this.client.getPage<Record<string, unknown>>(nextLink ?? this.optionsPath(query, searchTerm, columns, chips), {
             maxPageSize: pageSize,
-            ...(columns.some((c) => c.formatted) ? { prefer: [FORMATTED_ANNOTATIONS] } : {}),
+            ...(columns.some((c) => c.formatted) || chips.some((c) => c.formatted) ? { prefer: [FORMATTED_ANNOTATIONS] } : {}),
             signal,
         });
-        const items = page.value.map((row) => this.toItem(row, columns)).filter((item) => item.id !== query.excludeId);
+        const items = page.value.map((row) => this.toItem(row, columns, chips)).filter((item) => item.id !== query.excludeId);
         return { items, nextLink: page.nextLink, ...(columns.length > 0 ? { hasColumns: true } : {}) };
     }
 
@@ -141,15 +203,16 @@ export class RelatedData {
      * loadOptions for a list that comes from a view or FetchXML. FetchXML pages by the query's count rather than by
      * odata.maxpagesize, and the next link is the request for the following page, paging cookie included.
      */
-    private async loadFetchOptions(query: OptionsQuery, columns: ListColumn[], searchTerm: string, pageSize: number, nextLink: string | null, signal?: AbortSignal): Promise<OptionsPage> {
-        const path = nextLink ?? this.fetchPath(firstPageFetch(await this.listFetch(query, columns), pageSize, this.fetchConditions(query, searchTerm, columns)));
-        const body = await this.client.get<FetchResult>(path, { prefer: [columns.some((c) => c.formatted) ? FETCH_ANNOTATIONS_FORMATTED : FETCH_ANNOTATIONS], signal });
+    private async loadFetchOptions(query: OptionsQuery, columns: ListColumn[], chips: ListColumn[], searchTerm: string, pageSize: number, nextLink: string | null, signal?: AbortSignal): Promise<OptionsPage> {
+        const path = nextLink ?? this.fetchPath(firstPageFetch(await this.listFetch(query, withChipColumns(columns, chips)), pageSize, this.fetchConditions(query, searchTerm, columns)));
+        const formatted = columns.some((c) => c.formatted) || chips.some((c) => c.formatted);
+        const body = await this.client.get<FetchResult>(path, { prefer: [formatted ? FETCH_ANNOTATIONS_FORMATTED : FETCH_ANNOTATIONS], signal });
         const rows = body.value ?? [];
         // Each record once, even if a query with links ever returned one twice: the list is keyed by id.
         const seen = new Set<string>();
         const items: Item[] = [];
         for (const row of rows) {
-            const item = this.toItem(row, columns);
+            const item = this.toItem(row, columns, chips);
             if (item.id === query.excludeId || seen.has(item.id)) continue;
             seen.add(item.id);
             items.push(item);
@@ -215,10 +278,11 @@ export class RelatedData {
         return path;
     }
 
-    public optionsPath(query: OptionsQuery, searchTerm: string, columns: ListColumn[] = NO_COLUMNS): string {
+    /** `columns`: the columns under each option, read and searched; `chips`: the chip text columns, read only. */
+    public optionsPath(query: OptionsQuery, searchTerm: string, columns: ListColumn[] = NO_COLUMNS, chips: ListColumn[] = NO_COLUMNS): string {
         const { targetEntitySet, targetIdAttribute, targetNameAttribute } = this.rel;
         const filters = this.optionsFilters(query, searchTerm, columns);
-        const select = [targetIdAttribute, targetNameAttribute, ...columns.map((c) => c.property)].join(",");
+        const select = [targetIdAttribute, targetNameAttribute, ...withChipColumns(columns, chips).map((c) => c.property)].join(",");
         let path = `${targetEntitySet}?$select=${select}&$orderby=${targetNameAttribute} asc,${targetIdAttribute} asc`;
         if (filters.length) {
             path += `&$filter=${encodeURIComponent(filters.join(" and "))}`;
@@ -248,20 +312,33 @@ export class RelatedData {
         return filters;
     }
 
-    /**
-     * True when the list offers the record `targetId`: the same query as loadOptions (filter, view or FetchXML),
-     * narrowed to that one record. Used for a record made with + New, which quick create knows nothing about.
-     */
+    /** True when the list offers the record `targetId` (see offeredItem). */
     public async isOffered(query: OptionsQuery, targetId: string): Promise<boolean> {
+        return (await this.offeredItem(query, targetId)) !== null;
+    }
+
+    /**
+     * The record `targetId` as the list offers it, or null when it doesn't: the same query as loadOptions (filter, view
+     * or FetchXML), narrowed to that one record. Used for a record made with + New, which quick create knows nothing
+     * about. With chip text columns it also reads them, so the new record's chip shows them at once (its chipParts; its
+     * name comes from quick create); without them the request is exactly the one this check always sent.
+     */
+    public async offeredItem(query: OptionsQuery, targetId: string): Promise<Item | null> {
         const { targetEntitySet, targetIdAttribute } = this.rel;
-        if (query.view.trim() || query.fetchXml.trim()) {
-            const conditions = [...this.fetchConditions(query, ""), { attribute: targetIdAttribute, operator: "eq", value: targetId }];
-            const body = await this.client.get<FetchResult>(this.fetchPath(firstPageFetch(await this.listFetch(query), 1, conditions)));
-            return (body.value ?? []).length > 0;
-        }
-        const filters = [...this.optionsFilters(query, ""), `${targetIdAttribute} eq ${targetId}`];
-        const page = await this.client.getPage<Record<string, unknown>>(`${targetEntitySet}?$select=${targetIdAttribute}&$filter=${encodeURIComponent(filters.join(" and "))}`);
-        return page.value.length > 0;
+        return this.withChips(async (chips) => {
+            const formatted = chips.some((c) => c.formatted) ? { prefer: [FORMATTED_ANNOTATIONS] } : {};
+            if (query.view.trim() || query.fetchXml.trim()) {
+                const conditions = [...this.fetchConditions(query, ""), { attribute: targetIdAttribute, operator: "eq", value: targetId }];
+                const body = await this.client.get<FetchResult>(this.fetchPath(firstPageFetch(await this.listFetch(query, chips), 1, conditions)), formatted);
+                const row = (body.value ?? [])[0];
+                return row ? this.toItem(row, NO_COLUMNS, chips) : null;
+            }
+            const filters = [...this.optionsFilters(query, ""), `${targetIdAttribute} eq ${targetId}`];
+            const select = [targetIdAttribute, ...chips.map((c) => c.property)].join(",");
+            const page = await this.client.getPage<Record<string, unknown>>(`${targetEntitySet}?$select=${select}&$filter=${encodeURIComponent(filters.join(" and "))}`, formatted);
+            const row = page.value[0];
+            return row ? this.toItem(row, NO_COLUMNS, chips) : null;
+        });
     }
 
     /** Links `targetId` to the record. A `tag` goes with the request to the plug-ins (see linkTag). */
@@ -319,17 +396,23 @@ export class RelatedData {
      */
     public async readHostAndLinks(recordId: string, column: string): Promise<SavedHost> {
         const { currentEntitySet, navigationProperty, targetIdAttribute, targetNameAttribute } = this.rel;
-        const expand = `${navigationProperty}($select=${targetIdAttribute},${targetNameAttribute};$orderby=${targetNameAttribute} asc,${targetIdAttribute} asc)`;
-        const row = await this.client.get<Record<string, unknown>>(`${currentEntitySet}(${recordId})?$select=${column}&$expand=${expand}`, { maxPageSize: 5000, noCache: true });
-        const rows = (row[navigationProperty] as Record<string, unknown>[] | undefined) ?? [];
-        const next = row[`${navigationProperty}@odata.nextLink`];
-        if (typeof next === "string") rows.push(...(await this.client.getAll<Record<string, unknown>>(next, { maxPageSize: 5000, noCache: true })));
-        const value = row[column];
-        return {
-            value: typeof value === "string" ? value : null,
-            version: typeof row["@odata.etag"] === "string" ? row["@odata.etag"] : "*",
-            items: rows.map((link) => this.toItem(link)),
-        };
+        // With the chip text columns, as loadSelected reads the links: the field shows these records (see showSaved). The
+        // names copied are the names alone either way.
+        return this.withChips(async (chips) => {
+            const select = [targetIdAttribute, targetNameAttribute, ...chips.map((c) => c.property)].join(",");
+            const expand = `${navigationProperty}($select=${select};$orderby=${targetNameAttribute} asc,${targetIdAttribute} asc)`;
+            const formatted = chips.some((c) => c.formatted) ? { prefer: [FORMATTED_ANNOTATIONS] } : {};
+            const row = await this.client.get<Record<string, unknown>>(`${currentEntitySet}(${recordId})?$select=${column}&$expand=${expand}`, { maxPageSize: 5000, noCache: true, ...formatted });
+            const rows = (row[navigationProperty] as Record<string, unknown>[] | undefined) ?? [];
+            const next = row[`${navigationProperty}@odata.nextLink`];
+            if (typeof next === "string") rows.push(...(await this.client.getAll<Record<string, unknown>>(next, { maxPageSize: 5000, noCache: true, ...formatted })));
+            const value = row[column];
+            return {
+                value: typeof value === "string" ? value : null,
+                version: typeof row["@odata.etag"] === "string" ? row["@odata.etag"] : "*",
+                items: rows.map((link) => this.toItem(link, NO_COLUMNS, chips)),
+            };
+        });
     }
 
     /**
@@ -343,17 +426,26 @@ export class RelatedData {
         await this.client.send("PATCH", `${this.rel.currentEntitySet}(${recordId})`, { [column]: value }, { "If-Match": version }, { keepalive: true });
     }
 
-    private toItem(row: Record<string, unknown>, columns: ListColumn[] = NO_COLUMNS): Item {
+    private toItem(row: Record<string, unknown>, columns: ListColumn[] = NO_COLUMNS, chips: ListColumn[] = NO_COLUMNS): Item {
         const id = normalizeId(row[this.rel.targetIdAttribute] as string);
         const rawName = row[this.rel.targetNameAttribute];
         const name = typeof rawName === "string" && rawName.trim() ? rawName : this.noName;
-        if (!columns.length) return { id, name };
-        const details = columns
-            .map((column) => columnText(row, column))
-            .filter(Boolean)
-            .join(DETAILS_SEPARATOR);
-        return details ? { id, name, details } : { id, name };
+        // The chip text, as the list shows these values: the formatted value, on one line; only the ones that have one.
+        const chipParts = chips.length ? chips.map((column) => columnText(row, column)).filter(Boolean) : [];
+        const chip = chipParts.length ? { chipParts } : {};
+        if (!columns.length) return { id, name, ...chip };
+        const parts = columns.map((column) => columnText(row, column)).filter(Boolean);
+        const details = parts.join(DETAILS_SEPARATOR);
+        if (!details) return { id, name, ...chip };
+        return this.withDetailParts ? { id, name, details, detailParts: parts, ...chip } : { id, name, details, ...chip };
     }
+}
+
+/** The columns a read of the list asks for: those under each option, and the chip text columns not among them. */
+function withChipColumns(columns: ListColumn[], chips: ListColumn[]): ListColumn[] {
+    if (!chips.length) return columns;
+    const names = new Set(columns.map((c) => c.name));
+    return [...columns, ...chips.filter((c) => !names.has(c.name))];
 }
 
 /**

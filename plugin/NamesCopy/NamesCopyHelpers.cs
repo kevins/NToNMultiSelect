@@ -85,9 +85,11 @@ namespace NToNMultiSelect.NamesCopy
         /// <summary>
         /// The controls of a published form (its formxml) that ask the plug-in for the names copy: N:N Multi-Select of
         /// any publisher, with a static relationship name and "Copy names into the host column" set to Yes, and the
-        /// separator each one uses ("Names separator": Comma, or the semicolon). Each form factor has its own copy of the
-        /// settings; any of them counts, and the comma only when all of them say Comma. Malformed XML gives nothing.
-        /// Other parameters are ignored.
+        /// separator each one uses ("Names separator": Comma, or the semicolon). Each form factor (0 web, 1 tablet, 2
+        /// phone) has its own copy of the settings; any of them counts, and the comma only when all of them say Comma. A
+        /// copy under formFactor -1 doesn't count: the control turned off on Web, Mobile and Tablet but left in the
+        /// column's components, which no client shows (a copy without formFactor still counts). Malformed XML gives
+        /// nothing. Other parameters are ignored.
         /// </summary>
         public static List<CopySetting> ParseFormXml(string formXml)
         {
@@ -114,6 +116,9 @@ namespace NToNMultiSelect.NamesCopy
                 var parameters = Child(control, "parameters");
                 // Other controls end with the same name (ITAintBoring's N:N control): they have no copy settings.
                 if (name == null || !name.EndsWith(ControlName, StringComparison.OrdinalIgnoreCase) || parameters == null) continue;
+                // Turned off on Web, Mobile and Tablet but left in the column's components: Dataverse keeps it, with its
+                // settings, under formFactor -1, next to the control each client shows instead.
+                if (((string)control.Attribute("formFactor"))?.Trim() == "-1") continue;
                 var relationship = StaticValue(parameters, "relationshipName");
                 var column = Child(parameters, "value")?.Value.Trim().ToLowerInvariant();
                 if (string.IsNullOrEmpty(relationship) || string.IsNullOrEmpty(column) ||

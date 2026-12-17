@@ -7,6 +7,13 @@ export interface Item {
      * ("Water leak · In progress"). Only rows of the list have them, and only when a value is there to show.
      */
     details?: string;
+    /** The same values one by one, so Design = Lookup can show each on its own line under the name, as a lookup does. */
+    detailParts?: string[];
+    /**
+     * "Chip text columns" (Design = Lookup): their values as the chip shows them after the name ("Accessibility - Alex Wilber"),
+     * only those that have one. Only the chips show them: the names copied into the host column stay the names alone.
+     */
+    chipParts?: string[];
 }
 
 /** Everything the control needs to know about the N:N relationship, discovered from metadata. */

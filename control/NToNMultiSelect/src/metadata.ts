@@ -56,6 +56,12 @@ export interface ListColumn {
 
 /** At most this many columns are shown under each name: more would not fit on the line. */
 export const MAX_LIST_COLUMNS = 3;
+/**
+ * The most columns of a view looked up to find those three: the lookup is one metadata request whose filter Dataverse
+ * refuses past a per-environment depth (100 where it was measured; Microsoft's KA-25703 names 25 as a default),
+ * which would leave the list unable to load. Real views have far fewer columns of their own.
+ */
+const MAX_VIEW_COLUMNS_ASKED = 25;
 
 interface EntityMetadata {
     LogicalName: string;
@@ -87,7 +93,7 @@ const columnsCache = new Map<string, Promise<ListColumn[]>>();
  * Pass `refresh` to bypass the cache (used when a request suggests the cached metadata is out of date).
  */
 export function resolveRelationship(client: DataverseClient, schemaName: string, currentEntity: string, refresh = false): Promise<RelationshipInfo> {
-    // Each part a field of its own (fourth audit QUERY-01): a name typed in a setting can't run into the next part.
+    // Each part a field of its own: a name typed in a setting can't run into the next part.
     const key = JSON.stringify([client.apiUrl, schemaName.trim().toLowerCase(), currentEntity.trim().toLowerCase()]);
     if (refresh) {
         cache.delete(key);
@@ -135,6 +141,28 @@ export function resolveListColumns(client: DataverseClient, rel: RelationshipInf
     return cached(columnsCache, key, () => loadListColumns(client, rel, source, typed, view.trim()));
 }
 
+/** What Design = Lookup shows of the related table: its plural name (the list's heading) and its vector icon. */
+export interface TableLook {
+    plural: string;
+    iconVector: string | null;
+}
+
+const lookCache = new Map<string, Promise<TableLook>>();
+
+/**
+ * The plural display name and the vector icon of `table`, for Design = Lookup only: the Classic design never asks, so its
+ * requests stay as they were. Kept for the life of the page, like the relationship.
+ */
+export function resolveTableLook(client: DataverseClient, table: string): Promise<TableLook> {
+    const key = JSON.stringify([client.apiUrl, table]);
+    return cached(lookCache, key, async () => {
+        const meta = await client.get<{ DisplayCollectionName?: { UserLocalizedLabel?: { Label?: string } | null } | null; IconVectorName?: string | null }>(
+            `EntityDefinitions(LogicalName=${odataString(table)})?$select=DisplayCollectionName,IconVectorName`,
+        );
+        return { plural: meta.DisplayCollectionName?.UserLocalizedLabel?.Label || "", iconVector: meta.IconVectorName || null };
+    });
+}
+
 function cached<T>(map: Map<string, Promise<T>>, key: string, start: () => Promise<T>): Promise<T> {
     let pending = map.get(key);
     if (!pending) {
@@ -153,6 +181,7 @@ export function clearMetadataCache(): void {
     cache.clear();
     viewCache.clear();
     columnsCache.clear();
+    lookCache.clear();
 }
 
 async function load(client: DataverseClient, schemaName: string, currentEntity: string): Promise<RelationshipInfo> {
@@ -314,8 +343,9 @@ async function loadListColumns(client: DataverseClient, rel: RelationshipInfo, s
     const names = source === "typed" ? typed : await viewColumnNames(client, rel.targetEntity, view);
     const skip = new Set([rel.targetNameAttribute.toLowerCase(), rel.targetIdAttribute.toLowerCase()]);
     const wanted = [...new Set(names.map((n) => n.trim().toLowerCase()))].filter((n) => n && !skip.has(n));
-    // Typed: the first three are shown (any more are ignored, as the setting says). A view: the first three that can be.
-    const asked = source === "typed" ? wanted.slice(0, MAX_LIST_COLUMNS) : wanted;
+    // Typed: the first three are shown (any more are ignored, as the setting says). A view: the first three that can be,
+    // among its first MAX_VIEW_COLUMNS_ASKED (Dataverse refuses a metadata filter of more than about 100 conditions).
+    const asked = source === "typed" ? wanted.slice(0, MAX_LIST_COLUMNS) : wanted.slice(0, MAX_VIEW_COLUMNS_ASKED);
     if (!asked.length) return [];
     const { definitions, formats } = await attributeDefinitions(client, rel.targetEntity, asked);
     const columns: ListColumn[] = [];
@@ -367,7 +397,7 @@ export function layoutColumns(layoutXml: string): string[] {
 /**
  * The definitions of the `names` columns of `entity` that exist, by logical name, and the formats of the text ones
  * among them. Three small requests, sent together: the format is only on the text types of column, which the metadata
- * API serves on their own (selecting it on all columns is silently ignored, measured live).
+ * API serves on their own (selecting it on all columns is silently ignored).
  */
 async function attributeDefinitions(client: DataverseClient, entity: string, names: string[]): Promise<{ definitions: Map<string, AttributeDefinition>; formats: Map<string, string> }> {
     const filter = encodeURIComponent(names.map((name) => `LogicalName eq ${odataString(name)}`).join(" or "));
@@ -391,7 +421,7 @@ const LOOKUP_TYPES = new Set(["Lookup", "Customer", "Owner"]);
 /**
  * How a column is read and shown under each option, or null when it can't be (images, files, party lists...). Rich
  * text, and a multiple lines of text column in the e-mail format (an e-mail's body), hold HTML: they can't be shown
- * (owner, 2026-11-06: rich text isn't supported under the options). A search on the server leaves out a column with
+ * (rich text isn't supported under the options). A search on the server leaves out a column with
  * column security, which Dataverse may refuse to search for a user who can't read it.
  */
 function listColumn(definition: AttributeDefinition | undefined, format?: string): ListColumn | null {

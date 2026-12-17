@@ -70,7 +70,8 @@ export class SyncEngine {
     private released = new Map<string, LinkChange>();
     /**
      * The released removals must not leave the record without a saved link (a required field, see release): while no
-     * selected link stays saved, they wait for an add to be saved, and they are put back if none is.
+     * selected link stays saved (nor one counted as staying for them, see checkedStaying), they wait for an add to be
+     * saved, and they are put back if none is.
      */
     private keepOne = false;
     /**
@@ -78,6 +79,14 @@ export class SyncEngine {
      * checkSaved), no released change is written, and the batch isn't over (whenIdle waits for the outcome).
      */
     private checking = false;
+    /**
+     * keepOne: the saved links that count as staying for the released removals: found saved by the read of checkSaved,
+     * or counted without a read when two or more saved values stay (see release, leavesOneSaved), whether still selected
+     * or held (see stayingSaved). One whose removal waits for a later save (see isHeldRemoval), also one taken away after
+     * it was counted, stays linked until that save, which keeps one value again, so the released removals of this batch
+     * can go while one of them is left (see removalsMustWait). Until the batch is over or changes are released again.
+     */
+    private checkedStaying = new Set<string>();
     /** Waiting for the writes on their way to end (see checkSaved). */
     private writeWaiters: (() => void)[] = [];
     /** The last read of checkSaved found other links saved than the engine knew of (see takeCheckChange). */
@@ -176,6 +185,7 @@ export class SyncEngine {
         this.creating = null;
         this.keepOne = false;
         this.checking = false;
+        this.checkedStaying.clear();
         this.version++;
         this.callbacks.onChange();
         this.pump();
@@ -213,15 +223,20 @@ export class SyncEngine {
      * skipped). `keepOne`: the released removals never leave the record without a saved link (see keepOne). When they
      * would leave one saved value, another tab or user may have removed that value since the links were read: the
      * released changes then wait until the links saved on the server are read again (see checkSaved), as a removal
-     * that leaves one value does without holding (acceptance audit R05; owner, 2026-11-07). Two or more values left: no read.
+     * that leaves one value does without holding. Two or more values left: no read.
      */
     public release(changes: Map<string, LinkChange>, keepOne = false): void {
         if (!this.holding || changes.size === 0) return;
         for (const [id, change] of changes) this.released.set(id, change);
         this.keepOne = keepOne;
+        // What an earlier read found is no reason for these removals to go (a read of their own decides, see checkSaved).
+        this.checkedStaying.clear();
         this.pruneReleased();
         const check = keepOne && !this.checking && this.executor.readSaved !== undefined && this.leavesOneSaved();
         if (check) this.checking = true;
+        // No read due (two or more saved values stay, or nothing is left to remove): the values that stay count as staying,
+        // as they did for that decision, also once taken away for a later save.
+        else if (keepOne && !this.checking && this.executor.readSaved !== undefined) this.checkedStaying = this.stayingSaved();
         this.version++;
         this.callbacks.onChange();
         this.pump();
@@ -271,6 +286,8 @@ export class SyncEngine {
             if (this.disposed || !this.checking) return;
             if (!this.leavesOneSaved()) {
                 this.checking = false;
+                // Nothing left for the read to settle, or two or more saved values stay now: as in release.
+                this.checkedStaying = this.stayingSaved();
                 this.pump();
                 return;
             }
@@ -282,6 +299,10 @@ export class SyncEngine {
             // wrong, which the caller learns once the batch is over (see takeCheckChange).
             if (items.map((item) => item.id).sort().join() !== [...this.confirmed.keys()].sort().join()) this.checkChanged = true;
             this.mergeConfirmed(items);
+            // A value found saved by this read and taken away (while the read was on its way, or before these removals are
+            // made) stays linked until the next save, which keeps one value again: the released removals can go in its
+            // place (see removalsMustWait).
+            this.checkedStaying = this.stayingSaved();
             // keepOne decides before anyone sees the links read: a removal that can't go is back at once, so the field and
             // a required column are never shown empty in between.
             if (this.inFlight.size === 0 && this.removalsMustWait() && !this.releasedAddsLeft()) this.putBackWaitingRemovals(false);
@@ -377,6 +398,11 @@ export class SyncEngine {
         }
     }
 
+    /** The saved links that stay when the released removals go (see staysSaved, checkedStaying). */
+    private stayingSaved(): Set<string> {
+        return new Set([...this.confirmed.keys()].filter((id) => this.staysSaved(id)));
+    }
+
     /** A held removal: waiting to be released, so it frees its place toward Maximum selections (see occupies). */
     private isHeldRemoval(id: string): boolean {
         return this.holding && this.confirmed.has(id) && !this.desired.has(id) && this.released.get(id) !== "remove" && !this.inFlight.has(id) && !this.uncertainRemovals.has(id);
@@ -384,12 +410,15 @@ export class SyncEngine {
 
     /**
      * With keepOne: whether every selected link would be gone if the released removals went now, so that they must wait
-     * for an add (none of the links still selected stays saved).
+     * for an add (none of the links still selected stays saved, nor one that counts as staying for this batch and whose
+     * removal waits for a later save, see checkedStaying).
      */
     private removalsMustWait(): boolean {
         if (!this.keepOne) return false;
         for (const id of this.confirmed.keys()) {
             if (this.desired.has(id) && this.inFlight.get(id) !== "remove" && !this.uncertainRemovals.has(id)) return false;
+            // Counted as staying for this batch (see checkedStaying) while its removal waits for a later save.
+            if (this.checkedStaying.has(id) && this.isHeldRemoval(id)) return false;
         }
         return true;
     }
@@ -778,6 +807,7 @@ export class SyncEngine {
             return;
         }
         this.running = false;
+        this.checkedStaying.clear();
         const changed = this.changedInBatch;
         this.changedInBatch = false;
         const waiters = this.idleWaiters;

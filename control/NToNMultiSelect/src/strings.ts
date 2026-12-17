@@ -21,6 +21,8 @@ export interface Strings {
     showOptions: string;
     remove(name: string): string;
     openRecordTitle(name: string): string;
+    /** Open selected records = Yes, in a dialog: what a record link does then. */
+    openRecordDialogTitle(name: string): string;
     less: string;
     /**
      * Names of the "+N" button (showAll) and the "less" button (showFewer). Each contains the text its button shows,
@@ -92,6 +94,7 @@ const en: Strings = {
     showOptions: "Show options",
     remove: (name) => `Remove ${name}`,
     openRecordTitle: (name) => `Open ${name} in a new tab`,
+    openRecordDialogTitle: (name) => `Open ${name} in a dialog`,
     less: "less",
     showAll: (hidden, n) => `+${hidden}, show all ${n} selected values`,
     showFewer: "Show less",
@@ -160,6 +163,7 @@ const fr: Strings = {
     showOptions: "Afficher les options",
     remove: (name) => `Retirer ${name}`,
     openRecordTitle: (name) => `Ouvrir ${name} dans un nouvel onglet`,
+    openRecordDialogTitle: (name) => `Ouvrir ${name} dans une boîte de dialogue`,
     less: "moins",
     showAll: (hidden, n) => `+${hidden}, afficher les ${n} valeurs sélectionnées`,
     showFewer: "Afficher moins de valeurs sélectionnées",
@@ -235,3 +239,25 @@ export function stringsFor(languageId: number | null | undefined): Strings {
 }
 
 export const english = en;
+
+/**
+ * Compares placeholder texts: any case, with or without accents (as typed or decomposed), and extra spaces. Anything
+ * else, a final full stop or ellipsis included, counts: a maker can still show such a variant as typed. Also used by
+ * isLookForPlaceholder (lookupStrings.ts).
+ */
+export const placeholderKey = (text: string): string =>
+    text
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .replace(/\s+/g, " ")
+        .trim();
+
+/**
+ * Whether a Placeholder setting is the control's own "Select or search options", in one of the languages the control
+ * has: the control then shows that text in the user's language, rather than the setting as typed.
+ */
+export function isOwnPlaceholder(text: string): boolean {
+    const key = placeholderKey(text);
+    return key !== "" && [en, ...LANGUAGES.map((l) => l.strings)].some((s) => placeholderKey(s.placeholder) === key);
+}

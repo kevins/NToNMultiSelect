@@ -97,6 +97,11 @@ type Sleep = (ms: number, signal?: AbortSignal) => Promise<void>;
 
 const realSleep: Sleep = (ms, signal) =>
     new Promise((resolve, reject) => {
+        // Already cancelled: no "abort" event is coming, so the pause would run its whole length for nothing.
+        if (signal?.aborted) {
+            reject(abortError());
+            return;
+        }
         const timer = setTimeout(done, ms);
         function done(): void {
             signal?.removeEventListener("abort", cancel);
@@ -113,6 +118,27 @@ let sleep: Sleep = realSleep;
 /** Replaces the timer used for retry pauses; called without an argument, restores the real one. */
 export function setSleep(fn?: Sleep): void {
     sleep = fn ?? realSleep;
+}
+
+/**
+ * Waits out the throttling pause (see pausedUntil), also when another request of the page makes it longer meanwhile (a
+ * later 429 with a longer Retry-After): waking at the end of the pause first seen would send this request into the rest
+ * of it. A pause that would keep it waiting longer than MAX_WAIT_PER_REQUEST_MS fails at once with "server busy".
+ */
+async function waitOutPause(signal?: AbortSignal): Promise<void> {
+    const start = Date.now();
+    for (let until = pausedUntil; ; until = pausedUntil) {
+        const wait = until - Date.now();
+        // Still throttled for a long while: report "server busy" now rather than queueing behind the pause. A pause that
+        // is already over (a timer that woke late) leaves nothing to wait for.
+        if (wait > 0 && until - start > MAX_WAIT_PER_REQUEST_MS) {
+            throw new DataverseError(429, "", "The server asked to pause requests.");
+        }
+        if (wait > 0) await sleep(wait, signal);
+        throwIfAborted(signal);
+        // Not made longer meanwhile (compared with the pause waited for, not with the clock): go.
+        if (pausedUntil <= until) return;
+    }
 }
 
 /**
@@ -195,12 +221,9 @@ export class DataverseClient {
         const isRead = (init.method ?? "GET") === "GET";
         let timeouts = 0;
         for (let attempt = 0; ; attempt++) {
-            const wait = pausedUntil - Date.now();
-            if (wait > MAX_WAIT_PER_REQUEST_MS) {
-                // Still throttled for a long while: report "server busy" now rather than queueing behind the pause.
-                throw new DataverseError(429, "", "The server asked to pause requests.");
-            }
-            if (wait > 0) await sleep(wait, signal);
+            // No pause: the request goes at once, in the same turn (a write made as the page closes must start before it
+            // does).
+            if (pausedUntil > Date.now()) await waitOutPause(signal);
             throwIfAborted(signal);
 
             let reply: Reply | null = null;
@@ -234,17 +257,18 @@ export class DataverseClient {
             } else {
                 retryable = isRetryableStatus(reply!.status);
             }
+            // A 429 pauses every request of the page (see pausedUntil), also when this one has no try left: the next
+            // request waits the pause out instead of going straight into it.
+            const throttled = reply?.status === 429;
+            if (throttled) {
+                const pause = retryAfterMs(reply!.retryAfter) ?? BACKOFF_MS[Math.min(attempt, BACKOFF_MS.length - 1)] + Math.floor(Math.random() * 250);
+                pausedUntil = Math.max(pausedUntil, Date.now() + pause);
+            }
             if (!retryable || attempt >= MAX_RETRIES) {
                 throw failure ?? toError(reply!);
             }
-            let delay = BACKOFF_MS[attempt] + Math.floor(Math.random() * 250);
-            if (reply?.status === 429) {
-                const retryAfter = retryAfterMs(reply.retryAfter);
-                if (retryAfter !== null) delay = retryAfter;
-                pausedUntil = Math.max(pausedUntil, Date.now() + delay);
-                continue; // the wait happens at the top of the loop, where a very long pause fails fast
-            }
-            await sleep(delay, signal);
+            if (throttled) continue; // the wait happens at the top of the loop, where a very long pause fails fast
+            await sleep(BACKOFF_MS[attempt] + Math.floor(Math.random() * 250), signal);
         }
     }
 
@@ -290,9 +314,11 @@ function isRetryableStatus(status: number): boolean {
 
 /** Retry-After in seconds or as an HTTP date; null when missing or unreadable. */
 function retryAfterMs(header: string | null): number | null {
-    if (!header) return null;
-    const seconds = Number(header);
-    const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(header) - Date.now();
+    // Number() reads spaces alone as 0 (fetch trims only some kinds of space): blank means no value, not "retry now".
+    const value = header?.trim();
+    if (!value) return null;
+    const seconds = Number(value);
+    const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - Date.now();
     return Number.isFinite(ms) ? Math.min(Math.max(0, ms), MAX_PAUSE_HONOURED_MS) : null;
 }
 

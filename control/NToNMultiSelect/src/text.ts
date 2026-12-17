@@ -22,3 +22,14 @@ function isHighSurrogate(code: number): boolean {
 export function oneLine(text: string, max: number): string {
     return cutText(text.replace(/\s+/g, " ").trim(), max).trimEnd();
 }
+
+/**
+ * Folds case and accents so "resume" finds "Résumé", like the native search: the one comparison of the search, for the
+ * records the list keeps (the controller) and for the column of a row brought forward as the one that matched (the view).
+ */
+export function searchKey(text: string): string {
+    return text
+        .normalize("NFD")
+        .replace(/[̀-ͯ]/g, "") // the accent marks NFD split off the letters
+        .toLowerCase();
+}

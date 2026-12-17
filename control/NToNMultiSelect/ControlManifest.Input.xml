@@ -11,7 +11,7 @@
   below avoid them (scripts/build.mjs checks this before packaging).
 -->
 <manifest>
-  <control namespace="KV" constructor="NToNMultiSelect" version="1.1.0" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
+  <control namespace="KV" constructor="NToNMultiSelect" version="1.2.0" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field or, with Design = Lookup, like the new native lookup. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
     <external-service-usage enabled="false">
     </external-service-usage>
 
@@ -36,7 +36,7 @@
       <value name="Yes" display-name-key="Yes">1</value>
     </property>
 
-    <property name="showSelectAll" display-name-key="Show Select all" description-key="Yes (default): the list starts with a Select all row, like the native control. No: the Select all row is never shown." of-type="Enum" usage="input" required="false" default-value="1">
+    <property name="showSelectAll" display-name-key="Show Select all" description-key="Yes (default): the list starts with a Select all row, like the native control. No: the Select all row is never shown. With Design = Lookup, only with Checkboxes On." of-type="Enum" usage="input" required="false" default-value="1">
       <value name="No" display-name-key="No">0</value>
       <value name="Yes" display-name-key="Yes">1</value>
     </property>
@@ -52,7 +52,7 @@
       <value name="Yes" display-name-key="Yes">1</value>
     </property>
 
-    <property name="placeholder" display-name-key="Placeholder (optional)" description-key="Text shown in the empty search box. Default: Select or search options." of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="placeholder" display-name-key="Placeholder (optional)" description-key="Text shown in the empty search box. Leave empty for the default, Select or search options, in the language of each user: English or French (Sélectionner ou rechercher des options); other languages get English. With Design = Lookup, enter Look for (or Rechercher) to show Look for and the field label instead, as in the native lookup, also in the language of each user. Case, accents and spaces do not matter in these entries, nor in Select or search options entered here. Any other text shows as entered, the same in every language." of-type="SingleLine.Text" usage="input" required="false" />
 
     <property name="writeSummary" display-name-key="Copy names into the host column" description-key="No (default): nothing is written to the host column. Yes: after each change is saved, the selected names (for example API design; Automation) are written to the host column of the record in a separate update, so they can be shown in views, searched and exported. The text is cut to the maximum length of the host column, so give the column enough room, for example 4000 characters. A record is updated only when its selection changes, so records linked before this setting was turned on need a one-time update. The form is not made dirty, plug-ins, flows and auditing see the update, and users need Write permission on the record. Only changes made with this control or with subgrids on the same form are copied, and only records the user can see are included. Anyone who can read the record can read the copied names, including users who cannot see the related records themselves: when the related table holds restricted records, leave this off or secure the host column with column security (users who are not allowed to update the column then see the control read-only). With the names copy plug-in solution installed, changes made elsewhere (imports, flows, integrations or the other side of the relationship) are copied too, with every linked name." of-type="Enum" usage="input" required="false" default-value="0">
       <value name="No" display-name-key="No">0</value>
@@ -83,7 +83,7 @@
       <value name="Contains" display-name-key="Contains">1</value>
     </property>
 
-    <property name="listColumns" display-name-key="Columns under each option" description-key="None (default): each option in the list shows its name only, like the native multi-select choice. Columns to show: the columns entered in Columns to show appear on a second, smaller line under each name, as in a lookup. Columns of the view: the first three columns of the view in Records from view, or of the default lookup view of the related table when no view is set, in the order of the view. Choices, yes/no, numbers, dates and lookups show the text Dataverse shows for them. Rich text columns cannot be shown. A multiple lines of text column is read in full for every record listed, so a long one makes the list slower to load. The selected values keep showing their names only." of-type="Enum" usage="input" required="false" default-value="0">
+    <property name="listColumns" display-name-key="Columns under each option" description-key="None (default): each option in the list shows its name only, like the native multi-select choice. Columns to show: the columns entered in Columns to show appear on a second, smaller line under each name, as in a lookup. Columns of the view: the first three columns of the view in Records from view, or of the default lookup view of the related table when no view is set, in the order of the view. Choices, yes/no, numbers, dates and lookups show the text Dataverse shows for them. Rich text columns cannot be shown. A multiple lines of text column is read in full for every record listed, so a long one makes the list slower to load. The selected values keep showing their names only. With Design = Lookup, the first of these columns shows under the name and the others behind More details." of-type="Enum" usage="input" required="false" default-value="0">
       <value name="None" display-name-key="None">0</value>
       <value name="Typed" display-name-key="Columns to show">1</value>
       <value name="View" display-name-key="Columns of the view">2</value>
@@ -96,7 +96,7 @@
       <value name="Yes" display-name-key="Yes">1</value>
     </property>
 
-    <property name="openOnClick" display-name-key="Open list on click" description-key="No (default): like the native multi-select choice, clicking the box only focuses it, and the list opens from the arrow button, the Down arrow key, Enter or typing. Yes: clicking anywhere in the box opens the list." of-type="Enum" usage="input" required="false" default-value="0">
+    <property name="openOnClick" display-name-key="Open list on click" description-key="No (default): like the native multi-select choice, clicking the box only focuses it, and the list opens from the arrow button, the Down arrow key, Enter or typing. Yes: clicking anywhere in the box opens the list. With Design = Lookup, a click in the empty search box opens the list: with Type to search or press Enter to browse (No), or with every record (Yes)." of-type="Enum" usage="input" required="false" default-value="0">
       <value name="No" display-name-key="No">0</value>
       <value name="Yes" display-name-key="Yes">1</value>
     </property>
@@ -106,15 +106,56 @@
       <value name="ListOpened" display-name-key="When the list is first opened">1</value>
     </property>
 
-    <property name="openRecords" display-name-key="Open selected records" description-key="No (default): like the native multi-select choice, selected values are plain text. Yes: each selected value is a link that opens the record in a new browser tab. Ctrl+click and middle-click work as for any link, Enter opens the value highlighted with the keyboard (Backspace in the empty search box, then the Left and Right arrow keys), and the links also work when the field is read-only." of-type="Enum" usage="input" required="false" default-value="0">
+    <property name="openRecords" display-name-key="Open selected records" description-key="No (default): like the native multi-select choice, selected values are plain text. Yes, in a new tab: each selected value is a link that opens the record in a new browser tab. Yes, in a dialog: each selected value is a link that opens the record in a dialog over the form, as a lookup can, and the names are read again once it closes (where dialogs are not available, the record opens in a new tab). Either way, Ctrl+click and middle-click open a new tab as for any link, Enter opens the value highlighted with the keyboard (Backspace in the empty search box, then the Left and Right arrow keys, or Tab to a chip in Design = Lookup), and the links also work when the field is read-only." of-type="Enum" usage="input" required="false" default-value="0">
       <value name="No" display-name-key="No">0</value>
+      <value name="Yes" display-name-key="Yes, in a new tab">1</value>
+      <value name="Dialog" display-name-key="Yes, in a dialog">2</value>
+    </property>
+
+    <property name="allowCreate" display-name-key="Show + New button" description-key="No (default): the control looks exactly like the native multi-select choice; with Design = Lookup, the open list keeps an empty strip at its bottom, as the native lookup does. No, and no strip at the bottom of the list: the same, except that with Design = Lookup the list ends right after its last record (the strip comes back only to hold More... when the list stops loading by itself or a page failed to load). Yes: the list ends with a + New button that opens the quick create form of the related table and selects the new record if it is one of the records the list offers. The button appears only when quick create is enabled for the related table." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="No" display-name-key="No">0</value>
+      <value name="NoStrip" display-name-key="No, and no strip at the bottom of the list (Lookup design)">2</value>
       <value name="Yes" display-name-key="Yes">1</value>
     </property>
 
-    <property name="allowCreate" display-name-key="Show + New button" description-key="No (default): the control looks exactly like the native multi-select choice. Yes: the list ends with a + New button that opens the quick create form of the related table and selects the new record if it is one of the records the list offers. The button appears only when quick create is enabled for the related table." of-type="Enum" usage="input" required="false" default-value="0">
-      <value name="No" display-name-key="No">0</value>
-      <value name="Yes" display-name-key="Yes">1</value>
+    <property name="design" display-name-key="Design" description-key="Classic (default): the control looks and behaves like the native multi-select choice field. Lookup: it looks and behaves like the new native lookup: the selected records are blue chips in a grey box with a search box and a magnifier button, and the results list shows the table name as its heading, each record with its icon and the columns under each option on lines of their own, and New at the bottom with Show + New button = Yes. Saving, the selection limit and every other setting work the same in both designs. Checkboxes, Search row, Magnifier, +N, Table icons, List header and Chip text apply to Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="Classic" display-name-key="Classic">0</value>
+      <value name="Lookup" display-name-key="Lookup">1</value>
     </property>
+
+    <property name="checkboxes" display-name-key="Checkboxes (Lookup design)" description-key="Off (default): as in the native lookup, clicking a record adds it and closes the list, and records already selected are left out of the list. On: each record in the list has a checkbox, several can be ticked or unticked without the list closing, and the list starts with Select all when Show Select all allows it. Applies to Design = Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="Off" display-name-key="Off">0</value>
+      <value name="On" display-name-key="On">1</value>
+    </property>
+
+    <property name="searchRow" display-name-key="Search row (Lookup design)" description-key="When the search box shows once something is selected. Always (default). On hover: only while the mouse is over the field or the field has the focus. On click: only once the field is clicked or has the focus. An empty field always shows it. Applies to Design = Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="Always" display-name-key="Always">0</value>
+      <value name="OnHover" display-name-key="On hover">1</value>
+      <value name="OnClick" display-name-key="On click">2</value>
+    </property>
+    <property name="searchIcon" display-name-key="Magnifier (Lookup design)" description-key="Where the magnifier shows while the search box is hidden (Search row On hover or On click). With the search row (default): it shows and hides with the search box. Always, in the bottom corner: it stays in the bottom corner of the field, at the end of the last row of selected values, and moves down into the search box when it opens. Applies to Design = Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="WithSearchRow" display-name-key="With the search row">0</value>
+      <value name="BottomCorner" display-name-key="Always, in the bottom corner">1</value>
+    </property>
+
+    <property name="moreChips" display-name-key="+N (Lookup design)" description-key="On (default): as in the native lookup, the selected records that do not fit on the first line are counted on a +N button, which shows them all. Off: every selected record always shows (the field grows, and scrolls past ten lines). Applies to Design = Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="On" display-name-key="On">0</value>
+      <value name="Off" display-name-key="Off">1</value>
+    </property>
+
+    <property name="showIcon" display-name-key="Table icons (Lookup design)" description-key="Show (default): the selected records and the records in the list show the icon of the related table, as in the native lookup. Hide: no icons. Applies to Design = Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="Show" display-name-key="Show">0</value>
+      <value name="Hide" display-name-key="Hide">1</value>
+    </property>
+
+    <property name="listHeader" display-name-key="List header (Lookup design, optional)" description-key="The heading at the top of the open list. Leave empty to show the plural name of the related table. Enter label to show the label of the field on this form, in the language of each user. Enter any other text to show that text instead (with Checkboxes On, the number selected still shows beside it). Enter blank to keep the heading bar without any text in it (with Checkboxes On, the number selected still shows in it). Enter none to remove the heading bar, and with Checkboxes On the number selected with it. Applies to Design = Lookup only." of-type="SingleLine.Text" usage="input" required="false" />
+
+    <property name="chipColumns" display-name-key="Chip text columns (Lookup design, optional)" description-key="Up to three columns of the related table, by logical name, separated by commas, shown on each selected record after its name, for example the person a lookup column points to: Accessibility - Alex Wilber. A lookup shows the name of its record and a choice its label. A record with no value in them shows its name alone. Only the selected records show them: the list, the search and the names copied into the host column stay as they are. A column the table does not have leaves them out, with a warning in the browser console. Applies to Design = Lookup only." of-type="SingleLine.Text" usage="input" required="false" />
+    <property name="chipFormat" display-name-key="Chip text format (Lookup design)" description-key="How the chip text columns follow the name. Separator (default): Name - Detail. Brackets: Name (Detail). Applies to Design = Lookup only." of-type="Enum" usage="input" required="false" default-value="0">
+      <value name="Separator" display-name-key="Separator: Name - Detail">0</value>
+      <value name="Brackets" display-name-key="Brackets: Name (Detail)">1</value>
+    </property>
+    <property name="chipSeparator" display-name-key="Chip text separator (Lookup design, optional)" description-key="The text between the name and each chip text column, or between the columns inside brackets. Leave empty for a dash, or a comma inside brackets. Applies to Design = Lookup only." of-type="SingleLine.Text" usage="input" required="false" />
 
     <resources>
       <code path="index.ts" order="1" />
