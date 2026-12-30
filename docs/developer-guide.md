@@ -44,7 +44,7 @@ you need:
 * Paths are relative to the root of the repository, for example `control/NToNMultiSelect/index.ts`.
 * Names in *italics* are settings and labels as people see them, for example *Copy names into the host column*.
   **Bold** marks buttons and menu items.
-* The guide describes version 1.2.1 of the control (solution version 1.2.1.0), publisher `KV`, prefix `kv`. The
+* The guide describes version 1.2.2 of the control (solution version 1.2.2.0), publisher `KV`, prefix `kv`. The
   names copy plug-in keeps its assembly version 1.0.0.0, although its code changed with each release up to 1.2.0 (13.1).
 * The guide exists twice, with the same content: as Markdown, `docs/developer-guide.md`, and as a Word document,
   `docs/NToNMultiSelect - Developer Guide.docx` (also attached to each release).
@@ -328,7 +328,7 @@ model-driven form of a record (5.1, step 2).
 
 ### 1.2 The two solutions
 
-Both solutions have version 1.2.1.0, publisher `KV`, prefix `kv` and choice value prefix 72720, and both contain the
+Both solutions have version 1.2.2.0, publisher `KV`, prefix `kv` and choice value prefix 72720, and both contain the
 same control and form library. Import the one you need into an environment. Each is built twice: as an **unmanaged**
 package, whose components can be changed (for development), and as a **managed** package, whose components are locked
 (for test and production; see 9.6). Two solutions, each managed and unmanaged, make four zip files.
@@ -486,7 +486,7 @@ appear once you build.
 | [`control/NToNMultiSelect/src/formBridge.ts`](../control/NToNMultiSelect/src/formBridge.ts) | Form integration: subgrid refresh, follow and hide; the first save of a new record; with *Save the selection* = *With the record*, the saves of the record |
 | [`control/NToNMultiSelect/src/hostField.ts`](../control/NToNMultiSelect/src/hostField.ts) | The host column on the form: shows the names (never submitted, or as unsaved changes while changes wait for the record's save), its requirement, its other controls made read-only; with *Selection on the form* = Event, its OnChange |
 | [`control/NToNMultiSelect/src/namesCopy.ts`](../control/NToNMultiSelect/src/namesCopy.ts) | *Copy names into the host column*: the text, the ordered updates of the record, and the columns it never writes (the record's own name, and the columns it is made from) |
-| [`control/NToNMultiSelect/src/text.ts`](../control/NToNMultiSelect/src/text.ts) | Cutting a text to a length without breaking a character, text on one line, and the search key that ignores case and accents |
+| [`control/NToNMultiSelect/src/text.ts`](../control/NToNMultiSelect/src/text.ts) | Cutting a text to a length without breaking a character, text on one line, the search key that ignores case and accents, and a field's label without the column's description |
 | [`control/NToNMultiSelect/src/dataverse.ts`](../control/NToNMultiSelect/src/dataverse.ts) | A small Web API client (timeouts, retries, throttling) and the error messages for users |
 | [`control/NToNMultiSelect/src/strings.ts`](../control/NToNMultiSelect/src/strings.ts) | Every text the control shows, in English and French, except the Lookup design's own |
 | [`control/NToNMultiSelect/src/lookupStrings.ts`](../control/NToNMultiSelect/src/lookupStrings.ts) | The texts only the Lookup design shows, in English and French, in the native lookup's wording |
@@ -733,11 +733,11 @@ You have two ways around it:
 
 * **Raise the control version** for every import (the usual way). Change `version` on the `<control>` element of the
   manifest, for example by raising its third number by one. `scripts/build.mjs` stamps the same number into the
-  solution (with `.0` added, as `1.2.1` became `1.2.1.0`) and into the form library, so there is one place to
+  solution (with `.0` added, as `1.2.2` became `1.2.2.0`) and into the form library, so there is one place to
   change.
 * **Remove and re-add the control.** Note each form's settings, remove the control from the forms, delete the
   component from the environment, import, add the control to the forms again, then save and publish them. This is the
-  way to replace a copy that has the same version, for example a build of 1.2.1 over an installed 1.2.1
+  way to replace a copy that has the same version, for example a build of 1.2.2 over an installed 1.2.2
   (see 13.5).
 
 ---
@@ -780,7 +780,7 @@ settings, and the platform reads it to know which file to load and which values 
 `control/NToNMultiSelect/ControlManifest.Input.xml`, the `control` element (about lines 14–16):
 
 ```xml
-<control namespace="KV" constructor="NToNMultiSelect" version="1.2.1" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
+<control namespace="KV" constructor="NToNMultiSelect" version="1.2.2" display-name-key="N:N Multi-Select" description-key="Edits a many-to-many (N:N) relationship with a control that looks and behaves like the native multi-select choice field or, with Design = Lookup, like the new native lookup. Each selection is saved immediately or with the record (see Save the selection), and related subgrids on the form refresh automatically." control-type="standard">
   <external-service-usage enabled="false">
   </external-service-usage>
 ```
@@ -788,7 +788,7 @@ settings, and the platform reads it to know which file to load and which values 
 | Attribute | Value | Why |
 | --- | --- | --- |
 | `namespace` + `constructor` | `KV` + `NToNMultiSelect` | Together they form the control name `KV.NToNMultiSelect`. The class exported from `index.ts` must have the name given in `constructor`. When the solution is packaged, the publisher prefix is added in front: the solution component is named `kv_KV.NToNMultiSelect`. |
-| `version` | `1.2.1` | The control version. `scripts/build.mjs` copies it into the solution version (`1.2.1.0`) and into the form library. Dataverse keeps an installed code component when a solution with the same control version is imported (see 3.8). |
+| `version` | `1.2.2` | The control version. `scripts/build.mjs` copies it into the solution version (`1.2.2.0`) and into the form library. Dataverse keeps an installed code component when a solution with the same control version is imported (see 3.8). |
 | `display-name-key`, `description-key` | literal English text | The control has no `.resx` resource files, so the platform shows these keys as they are. |
 | `control-type` | `standard` | The control renders its own HTML into a `<div>` the platform gives it. (The other type, `virtual`, is for controls that render with the platform's own React and Fluent UI libraries.) |
 | `external-service-usage enabled="false"` | | Declares that the control calls no external service. It only talks to the Dataverse environment it runs in. |
@@ -870,7 +870,7 @@ lists every property in the order of the manifest. Appendix A.1 repeats them wit
 | `searchIcon` | `Enum` (0 With the search row, 1 Always, in the bottom corner) | input | no | `0` (With the search row) | *Magnifier* (Lookup design): where the magnifier shows while *Search row* keeps the search box hidden. |
 | `moreChips` | `Enum` (0 On, 1 Off) | input | no | `0` (On) | *+N* (Lookup design): the values past the first line are counted on a "+N" button, or all of them always show. |
 | `showIcon` | `Enum` (0 Show, 1 Hide) | input | no | `0` (Show) | *Table icons* (Lookup design): the related table's icon on the chips and the rows of the list. |
-| `listHeader` | `SingleLine.Text` | input | no | empty (the related table's plural name) | *List header* (Lookup design): the heading of the open list. `label`: the field's label; `blank`: the heading bar without text; `none`: no heading bar; any other text: that text. |
+| `listHeader` | `SingleLine.Text` | input | no | empty (the related table's plural name) | *List header* (Lookup design): the heading of the open list. `label`: the field's label; `label and tooltip`: the label and the column's description; `blank`: the heading bar without text; `none`: no heading bar; any other text: that text. |
 | `chipColumns` | `SingleLine.Text` | input | no | empty | *Chip text columns* (Lookup design): up to three logical names, separated by commas, whose values each chip shows after the name (5.16). |
 | `chipFormat` | `Enum` (0 Separator, 1 Brackets) | input | no | `0` (Separator) | *Chip text format* (Lookup design): "Name - Detail" or "Name (Detail)". |
 | `chipSeparator` | `SingleLine.Text` | input | no | empty (a dash, or a comma in brackets) | *Chip text separator* (Lookup design): the text between the name and each value, or between the values in brackets. |
@@ -955,19 +955,20 @@ What arrives in `raw`:
 | `Whole.None` | a number, or `null` when empty | `100` |
 | bound text column (`value`) | the column's current text, or `null` | `"API design; Automation"` (`"API design, Automation"` with *Names separator* = Comma) |
 
-The bound property carries more than its value. The control reads three extra parts of `context.parameters.value`:
+The bound property carries more than its value. The control reads four extra parts of `context.parameters.value`:
 
 | Part | Used for | Where |
 | --- | --- | --- |
 | `raw` | The host column text the form loaded with, so the names copy does not write the same text again. On a new record nothing is stored yet, so it counts as empty there (an instance made again on an unsaved form finds the picks' names in the column). | `initialize` (`this.loadedCopy`) |
 | `attributes.LogicalName`, `attributes.MaxLength` | The column the names are written to, and its maximum length. The column's logical name also finds it on the form, where it shows the names (`HostField`, 4.14). | `init`, `startCopy`, `linkTag`, `orphanKey`, `syncHost` |
+| `attributes.Description` | The column's description, in the user's language: `withoutDescription` takes it off the label the app gives (4.15). | `formLabel` |
 | `security.editable` | Column security: `false` when the user may not update the column. The control is then read-only. | `columnLocked` |
 
 The settings are read in two places. `readConfig` reads every setting but the Lookup design's own, on every
 `updateView`; `readDesign` reads *Design* and the Lookup design's settings once, in `init` (below). Every read has a
 fallback, because a setting that was never filled in arrives as `null` (or not at all).
 
-`control/NToNMultiSelect/index.ts`, `readConfig` (about lines 904–941, shortened):
+`control/NToNMultiSelect/index.ts`, `readConfig` (about lines 914–951, shortened):
 
 ```ts
 private readConfig(context: ComponentFramework.Context<IInputs>): Config {
@@ -1011,7 +1012,7 @@ private readConfig(context: ComponentFramework.Context<IInputs>): Config {
 
 The three settings of the columns under each option are read together.
 
-`control/NToNMultiSelect/index.ts`, `readListColumns` (about lines 943–951):
+`control/NToNMultiSelect/index.ts`, `readListColumns` (about lines 953–961):
 
 ```ts
 /** "Columns under each option" (None by default: the names only, as today), the typed names and the search switch. */
@@ -1031,7 +1032,7 @@ is used, *Chip text columns* included. For *Design* = Lookup it returns the `Loo
 (4.16).
 
 `control/NToNMultiSelect/index.ts`, `SEARCH_ROWS`, `chipColumnsOf`, `chipSeparatorOf` and `readDesign` (about lines
-515–566, shortened):
+514–567, shortened):
 
 ```ts
 const SEARCH_ROWS: Record<string, SearchRowMode> = { "1": "hover", "2": "click" };
@@ -1058,7 +1059,8 @@ function readDesign(p: DesignParameters, theme: object | undefined): LookupDesig
     const header = typeof p.listHeader?.raw === "string" ? p.listHeader.raw.trim() : "";
     const noHeader = header.toLowerCase() === "none";
     const blankHeader = header.toLowerCase() === "blank";
-    const labelHeader = header.toLowerCase() === "label";
+    const tooltipHeader = header.toLowerCase() === "label and tooltip";
+    const labelHeader = tooltipHeader || header.toLowerCase() === "label";
     const chipBrackets = String(p.chipFormat?.raw ?? "0") === "1";
     return {
         chipColumns: chipColumnsOf(p.chipColumns?.raw),
@@ -1073,6 +1075,7 @@ function readDesign(p: DesignParameters, theme: object | undefined): LookupDesig
         hideHeader: noHeader,
         blankHeader,
         labelHeader,
+        tooltipHeader,
         hideEmptyFoot: String(p.allowCreate?.raw ?? "0") === "2",
         theme,
     };
@@ -1104,9 +1107,10 @@ Notes:
 * *Open selected records*: `openRecords` is true for `"1"` and `"2"`, `openRecordsInDialog` only for `"2"` (5.15).
 * *Show + New button* is read twice: `readConfig` shows *+ New* only for `"1"`, so `"2"` is No; `readDesign` turns
   `"2"` into `hideEmptyFoot`, the Lookup design's list without its empty strip.
-* *List header*: `none`, `blank` and `label` count in any case; any other text is shown as typed, and empty leaves the
-  related table's plural name. *Chip text separator* (`chipSeparatorOf`): empty gives " - ", or ", " with *Chip text
-  format* = Brackets; a comma or a semicolon alone gets a space after it, any other text a space on each side.
+* *List header*: `none`, `blank`, `label` and `label and tooltip` count in any case; any other text is shown as typed,
+  and empty leaves the related table's plural name. *Chip text separator* (`chipSeparatorOf`): empty gives " - ", or ",
+  " with *Chip text format* = Brackets; a comma or a semicolon alone gets a space after it, any other text a space on
+  each side.
 * `wholeNumber` turns an empty or invalid number into the default and a negative number into 0.
 * The single line of text settings can also be **bound to a column** in the form designer (**Bind to table
   column**) instead of typed in. Their value can then change while the form is open. That is why `readConfig` runs on
@@ -1138,7 +1142,7 @@ sequenceDiagram
 
 #### 3.4.1 `init`
 
-`control/NToNMultiSelect/index.ts`, `init` (about lines 778–814):
+`control/NToNMultiSelect/index.ts`, `init` (about lines 788–824):
 
 ```ts
 public init(context: ComponentFramework.Context<IInputs>, _notifyOutputChanged: () => void, _state: ComponentFramework.Dictionary, container: HTMLDivElement): void {
@@ -1209,7 +1213,7 @@ state between sessions.
 The platform calls `updateView` whenever something in the context changes: a property value, the form's read-only
 state, the offline state, the label. The control uses it for four jobs.
 
-`control/NToNMultiSelect/index.ts`, `updateView` (about lines 816–861, shortened):
+`control/NToNMultiSelect/index.ts`, `updateView` (about lines 826–871, shortened):
 
 ```ts
 public updateView(context: ComponentFramework.Context<IInputs>): void {
@@ -1263,7 +1267,7 @@ public updateView(context: ComponentFramework.Context<IInputs>): void {
 
 #### 3.4.3 `getOutputs`
 
-`control/NToNMultiSelect/index.ts`, `getOutputs` (about lines 863–868):
+`control/NToNMultiSelect/index.ts`, `getOutputs` (about lines 873–878):
 
 ```ts
 public getOutputs(): IOutputs {
@@ -1289,7 +1293,7 @@ control, never by the form.
 
 #### 3.4.4 `destroy`
 
-`control/NToNMultiSelect/index.ts`, `destroy` (about lines 870–885):
+`control/NToNMultiSelect/index.ts`, `destroy` (about lines 880–895):
 
 ```ts
 public destroy(): void {
@@ -1324,9 +1328,9 @@ stage changes and, with *Selection on the form* = Event, the column's OnChange (
 
 | Member | Used in | What for |
 | --- | --- | --- |
-| `context.parameters` | `readConfig`, `readDesign` (in `init`), `initialize`, `startCopy`, `linkTag`, `columnLocked` | Settings, the host column value, its metadata and its column security (see 3.3). |
+| `context.parameters` | `readConfig`, `readDesign` (in `init`), `initialize`, `startCopy`, `linkTag`, `columnLocked`, `formLabel` | Settings, the host column value, its metadata and its column security (see 3.3). |
 | `context.mode.isControlDisabled` | `readOnly` | The form or the field is read-only. |
-| `context.mode.label` | `render`, `retireEngine`, `startCopy` | The field's label, for screen readers and messages; in the Lookup design also in "Look for `<label>`" (with *Placeholder* = Look for) and, with *List header* = `label`, as the heading of the list. |
+| `context.mode.label` | `render`, `formLabel` | The field's label, in the user's language, followed by the column's description when it has one ("Project skills - The skills the project needs"). Screen readers get it as it is, as from the native multi-select choice field. For the texts that show, `formLabel` takes the description off (`withoutDescription`, 4.15): the messages that name the field and, in the Lookup design, "Look for `<label>`" (with *Placeholder* = Look for), the tooltip of the list of chips and, with *List header* = `label`, the heading of the open list. *List header* = `label and tooltip` shows it whole. |
 | `context.mode.contextInfo.entityTypeName`, `.entityId` | `initialize`, `recordIdFrom` | The table and the id of the record the control is on. `contextInfo` is not declared in the published PCF type definitions, so it is read through a cast. |
 | `context.userSettings.languageId` | `init` | The user's language (English or French texts, also the Lookup design's own). |
 | `context.fluentDesignLanguage.tokenTheme` | `init` | *Design* = Lookup: the app's Fluent theme, whose colours the design takes (`applyTheme`, 4.17). Read through a cast; without it, the default colours. |
@@ -1364,10 +1368,10 @@ in `src/lookupStyles.ts`. Each view adds its sheet in its constructor: `MultiSel
 the document head, and every later instance finds it by id and does nothing. A page only gets the sheet of a design
 that one of its fields uses.
 
-`control/NToNMultiSelect/src/styles.ts`, `ensureStyles` (about lines 127–137):
+`control/NToNMultiSelect/src/styles.ts`, `ensureStyles` (about lines 132–142):
 
 ```ts
-const STYLE_ID = "ntnms-styles-v11";
+const STYLE_ID = "ntnms-styles-v12";
 
 export function ensureStyles(doc: Document = document): void {
     if (doc.getElementById(STYLE_ID)) {
@@ -1380,11 +1384,11 @@ export function ensureStyles(doc: Document = document): void {
 }
 ```
 
-`control/NToNMultiSelect/src/lookupStyles.ts`, `STYLE_ID` and `ensureLookupStyles` (about lines 136–147):
+`control/NToNMultiSelect/src/lookupStyles.ts`, `STYLE_ID` and `ensureLookupStyles` (about lines 141–152):
 
 ```ts
 /** Raise with every change of the CSS: a page that already holds an older copy's sheet would keep it (see ensureLookupStyles). */
-const STYLE_ID = "ntnms-lookup-styles-v8";
+const STYLE_ID = "ntnms-lookup-styles-v10";
 
 export function ensureLookupStyles(doc: Document = document): void {
     if (doc.getElementById(STYLE_ID)) {
@@ -1398,12 +1402,12 @@ export function ensureLookupStyles(doc: Document = document): void {
 ```
 
 * **Why not a CSS resource?** See 3.2.4: the resources may not be delivered, the bundle always is.
-* **Why the version in the id (`-v10`, `-v6`)?** If a page ever holds two different builds of the control (for
+* **Why the version in the id (`-v12`, `-v10`)?** If a page ever holds two different builds of the control (for
   example, an old bundle still cached), each build adds its own style sheet instead of reusing the other's. When you
   change the CSS, change the id too: a page that already holds a sheet with that id keeps it, so the new CSS would
   never reach it.
 * **A guard for the Lookup design's id.** The rule is easy to forget, so guard it with a test if you keep automated
-  tests (chapter 11): make a Lookup field, find the sheet by its id (`ntnms-lookup-styles-v8`) and compare a SHA-256
+  tests (chapter 11): make a Lookup field, find the sheet by its id (`ntnms-lookup-styles-v10`) and compare a SHA-256
   hash of its text with the hash written next to that id. A change of the CSS that keeps the old id then fails the
   test; raise `STYLE_ID`, then put the new id and the new hash in the test.
 * **Why the `ntnms` prefix on every class?** The control's HTML lives inside the model-driven app's page, next to the
@@ -1444,7 +1448,7 @@ export function ensureLookupStyles(doc: Document = document): void {
    makes its own instances; one whose changes are all outside the class makes the first copy's until the page reloads,
    so the page stays on one build.
 
-   `control/NToNMultiSelect/index.ts`, `firstCopy` and `registerGlobally` (about lines 3410–3431):
+   `control/NToNMultiSelect/index.ts`, `firstCopy` and `registerGlobally` (about lines 3620–3641):
 
    ```ts
    let firstCopy: typeof NToNMultiSelect | null = null;
@@ -1469,7 +1473,7 @@ export function ensureLookupStyles(doc: Document = document): void {
    })();
    ```
 
-   `control/NToNMultiSelect/index.ts`, the constructor (about lines 748–751):
+   `control/NToNMultiSelect/index.ts`, the constructor (about lines 783–786):
 
    ```ts
    constructor() {
@@ -1553,7 +1557,7 @@ flowchart TD
     Related --> Fetch["src/fetchQuery.ts<br/>FetchXML builder"]
     Related --> Meta
     Related --> Client
-    Related --> Text["src/text.ts<br/>cutText, oneLine, searchKey"]
+    Related --> Text["src/text.ts<br/>cutText, oneLine,<br/>searchKey, withoutDescription"]
     Names --> Text
     Index --> Text
     LView --> Text
@@ -1564,7 +1568,8 @@ flowchart TD
 ```
 
 `src/types.ts` (shared types) is used by almost every module and is left out of the picture. `LookupDesignView` takes
-`ViewState`, `ViewCallbacks` and `plainClick` from `src/view.ts`, and nothing else of the Classic view.
+`ViewState`, `ViewCallbacks` and the helpers `plainClick`, `coverPlace`, `justClosed`, `mayOpenList`, `onScrollBar` and
+`setText` from `src/view.ts`, and nothing else of the Classic view.
 
 | Module | Responsibility | Knows about |
 | --- | --- | --- |
@@ -1584,7 +1589,7 @@ flowchart TD
 | `src/namesCopy.ts` | Keeps the host column copy of the names in order, and knows the columns it must never write (`ownNameColumn`) | a writer interface, no HTTP |
 | `src/strings.ts` | Every text the user can see, in English and French, but the Lookup design's own | nothing |
 | `src/styles.ts` | The Classic design's CSS and icon glyphs | nothing |
-| `src/text.ts` | Cutting a text to a length without breaking a character (`cutText`), text on one line (`oneLine`), and the key a search compares (`searchKey`) | nothing |
+| `src/text.ts` | Cutting a text to a length without breaking a character (`cutText`), text on one line (`oneLine`), the key a search compares (`searchKey`), and a field's label without the column's description (`withoutDescription`) | nothing |
 | `src/types.ts` | `Item`, `RelationshipInfo` and small helpers | nothing |
 
 **Why it is split this way.** Each module has one job and gets what it needs from the controller, usually as an
@@ -1628,7 +1633,8 @@ bundle more than once, 3.7):
 | Saving with the record | `hold`, `checkNamesLater`, `newSaveInFlight`, `newSaveDeadline`, `newSaveAttempt`, `newSaveTimer`, `holdWhenPlaced` | The changes held for the record's save and what its saves do with them (`HoldState`), and a new record's save under way with its deadline and attempt number (5.6, 5.11). |
 | Host column | `xrmPage`, `hostField`, `hostSyncedFor`, `hostText`, `hostIds` | The `window.Xrm` of the control's own form and the column on it (both made once, in `init`, 3.4.1, 4.14; every bridge gets `xrmPage` too, 4.9), and what `syncHost` last worked out for the column: the record, its names and their records (5.10.6). |
 | The list | `mode`, `allOptions`, `allOptionsKeys`, `columnsFound`, `baseOptions`, `baseNext`, `shownOptions`, `shownNext`, `shownPageSize`, `optionsStatus`, `optionsError`, `loadingMore`, `loadMoreError`, `searchTerm`, `optionsPromise`, `searchTimer`, `searchAbort` | See 5.2. `columnsFound`: the list found columns to show under each option (5.13). |
-| Feedback | `error`, `batchErrors`, `batchFirstError`, `batchUnknown`, `fatalError`, `saveFirst`, `offline`, `selectedLoaded`, ... | Messages and the reasons the field cannot be edited. `batchUnknown`: a write of the current batch failed in a way that may still have saved it (5.3). |
+| Feedback | `error`, `batchErrors`, `batchFirstError`, `batchUnknown`, `failedChanges`, `copyError`, `fatalError`, `saveFirst`, `offline`, `selectedLoaded`, ... | Messages and the reasons the field cannot be edited. `batchUnknown`: a write of the current batch failed in a way that may still have saved it (5.3). `failedChanges`, `copyError`: the message about changes, or about names, that failed, taken away once they are saved after all (5.3, 5.4.4). |
+| Subgrids | `gridChanges`, `gridChangesRead` | The changes that subgrids reported, and how many of them a read of the saved links has seen (5.5.2). |
 | Names copy | `loadedCopy`, `copy`, `warnedNameColumn` | See 5.4. `warnedNameColumn`: the console warning that the host column is the record's own name, or a column that name is made from, was given (`copiesNames`, 5.4.1). |
 | Render cache | `renderedVersion`, `renderedRecordId`, `cachedSelected`, `cachedSaved`, `cachedPending`, `cachedHeld`, `cachedOccupied` | The sorted selection, the part of it that is saved (`savedSelected`, for `syncHost`), the records that hold a place toward *Maximum selections* without being selected, and the number of places taken (5.3) are only worked out again when the engine's `version` changed. |
 | Tokens | `initToken`, `optionsToken`, `searchToken` | See below. |
@@ -1640,7 +1646,7 @@ moved to another record, changed a setting or typed more text. The controller pr
 counter is read before the request and compared after it. If the counter changed in the meantime, the answer is
 dropped.
 
-`control/NToNMultiSelect/index.ts`, `serverSearch` (about lines 3234–3248, shortened):
+`control/NToNMultiSelect/index.ts`, `serverSearch` (about lines 3302–3316, shortened):
 
 ```ts
 private async serverSearch(term: string): Promise<void> {
@@ -1666,7 +1672,7 @@ When you add asynchronous code to the controller, follow the same pattern: captu
 
 #### 4.2.2 Reacting to setting changes: `applyConfig`
 
-`control/NToNMultiSelect/index.ts`, `applyConfig` (about lines 953–980):
+`control/NToNMultiSelect/index.ts`, `applyConfig` (about lines 963–990):
 
 ```ts
 private applyConfig(context: ComponentFramework.Context<IInputs>): void {
@@ -1712,7 +1718,7 @@ settings are not part of `applyConfig`: `readDesign` reads them once, in `init` 
 
 `render` is the only place that calls `view.render`. It is cheap and is called after every change.
 
-`control/NToNMultiSelect/index.ts`, `render` (about lines 3296–3388, shortened):
+`control/NToNMultiSelect/index.ts`, `render` (about lines 3364–3457, shortened):
 
 ```ts
 if (this.destroyed || !this.view) return;
@@ -1764,6 +1770,7 @@ this.view.render({
     ready: !!engine && this.selectedLoaded,
     disabled: this.readOnly() || this.saveFirst || this.offline,
     label: mode.label || t.relatedRecords,
+    formLabel: this.formLabel(),
     placeholder: config?.placeholder ?? t.placeholder,
     lookForPlaceholder: config?.lookForPlaceholder ?? false,
     // ...
@@ -1780,6 +1787,7 @@ this.view.render({
     tableIconVector: this.tableLook?.iconVector ?? null,
     chipText: this.data?.chipTextOn === true,
     maxSelections: max,
+    required,
 });
 this.syncHost();
 ```
@@ -1798,12 +1806,15 @@ columns under each option?) live here, in one function. The view decides only **
   (6.5). It is set when *Columns under each option* is not *None*, unless the list was read and found no column it can
   show (`columnsFound` is `false`): the list then looks as with *None* (5.13). The Lookup design draws the columns of
   any row that has them, each on a line of its own (4.16).
+* **`label`** is the app's text for screen readers, the field's label with the column's description after it;
+  **`formLabel`** is the label alone, for the texts that show (`withoutDescription`, 4.15). Only *List header* = `label
+  and tooltip` shows `label`.
 * **`lookForPlaceholder`** says that the *Placeholder* setting is "Look for" (or "Rechercher"): the Lookup design then
-  shows "Look for" and the field's `label` in the user's language, as the native lookup does, instead of `placeholder`
-  (3.3).
+  shows "Look for" and the field's `formLabel` in the user's language, as the native lookup does, instead of
+  `placeholder` (3.3).
 * **`openInDialog`** (*Open selected records* = *Yes, in a dialog*): a plain click on a record link goes to
   `onOpenRecord`, which opens the record in a dialog (5.15).
-* **What only the Lookup design uses.** `tablePlural` (the heading of the list) and `tableIconVector` (the icon of the
+* **What only the Lookup design uses.** `formLabel` (above), `tablePlural` (the heading of the list) and `tableIconVector` (the icon of the
   chips and rows), read by `loadTableLook` (5.1), with `tableName` (the related table, whose glyph shows when it has no
   icon of its own, 4.17); `chipText`, whether the chips show their chip text columns, from `RelatedData.chipTextOn`
   (5.16); and `maxSelections`, for "2 of 5 selected" in the heading of a list with checkboxes. The Classic view leaves
@@ -1826,15 +1837,15 @@ the end `syncHost` puts the saved names into the host column on the form.
 | Job | Functions |
 | --- | --- |
 | Start-up and reading links | `loadTableLook`, `readConfig`, `readListColumns`, `applyConfig`, `contextInfo`, `recordIdFrom`, `clientUrl`, `recordKey`, `initialize`, `retryInitialize`, `warmOptions`, `loadSelected`, `retryInitialLoad`, `scheduleResync`, `firstLoadDone` |
-| Engines and records | `retireEngine`, `orphanKey`, `releaseAbandonedOrphan`, `adoptOrphan`, `peersIdle`, `onRecordSaved`, `onWriteError`, `onCheckFailed`, `onSettled`, `finishDetached`, `resyncPeers`, `markPeersStale` |
+| Engines and records | `retireEngine`, `orphanKey`, `releaseAbandonedOrphan`, `adoptOrphan`, `peersIdle`, `onRecordSaved`, `onWriteError`, `onCheckFailed`, `dropSettledError`, `onSettled`, `finishDetached`, `resyncPeers`, `markPeersStale` |
 | Saving with the record (5.11) | `startHolding`, `stopHolding`, `onHeldSave`, `settleHeldSaves`, `noteWhatSaveSends`, `onHeldPostSave`, `onHeldDataLoad`, `endSave`, `saveNotReported`, `parkLate`, `releaseHeld`, `letGoOfHeld`, `dropKept`, `onNewRecordSave`, `followNewRecordSave`, `onNewRecordSaveLate`, `onNewRecordSaveFailed` |
 | Writing the links before the record (5.12) | `lastWord`, `afterSaveHandlers`, `absorb`, `absorbSave`, `take`, `join`, `afterAbsorbing`, `roundIntact`, `dropRound`, `abandonRound`, `finishBefore`, `finishRound`, `saveAgain`, `afterSavedAgain` |
 | A required host column (5.10) | `holdBackLast`, `checksPending`, `readSettles`, `survivors`, `takeBack`, `relinkTakenBack`, `releaseHeldBack`, `handOverHeld`, `heldHere`, `heldCount`, `shown`, `recordPeers`, `renderPeers`, `unsavedPeers`, `syncHost`, `picksOnUnsavedForm` |
-| Subgrids | `onSubgridLoad`, `scheduleSubgridRefresh`, `applyHideSubgrids` |
+| Subgrids | `onSubgridLoad`, `finishGridChange`, `scheduleSubgridRefresh`, `applyHideSubgrids` |
 | Names copy | `updateSummary`, `copiesNames`, `boundToRecordName`, `hostCopy`, `linkTag`, `startCopy`, `showSaved`, `onCopyFailed`, `namesSeparator` |
 | User actions | `onToggle`, `createRecord`, `recordPageBase`, `recordUrl`, `opensRecordsInApp`, `openRecord`, `readOnly`, `columnLocked`, `canEdit` |
 | The list | `optionsQuery`, `resetOptions`, `ensureOptions`, `onSearch`, `applySearch`, `serverSearch`, `loadMore` |
-| Drawing | `render` |
+| Drawing | `render`, `formLabel` |
 | Helpers outside the class | `savesBefore`, `userSaveKind`, `watchUserSaves`, `installUnloadGuard`, `trackCopy`, `xrm`, `notifyApp`, `wholeNumber`, `stopsBatch`, `mayHaveSaved`, `isTransient`, `isOffline`, `isWebClient`, `chipColumnsOf`, `chipSeparatorOf`, `readDesign`, `sameIds`, `sameIdSet`, `registerGlobally` (`searchKey`, which the Lookup design's view uses too, is in `src/text.ts`, 4.15) |
 
 Chapter 5 walks through these functions flow by flow.
@@ -1867,10 +1878,11 @@ through `ViewCallbacks`; the sync engine calls it through `SyncCallbacks`; the n
 with plain DOM calls, and handles the mouse, the keyboard, the focus, touch and screen readers. It holds no data of its
 own: everything it shows comes from the `ViewState` the controller passes to `render`, and everything the user does
 goes back through `ViewCallbacks`. The file also holds what both designs share: `ViewState`, `ViewCallbacks`, the
-`ControlView` interface the controller knows its view by, and `plainClick` (5.15). The Lookup design's view,
+`ControlView` interface the controller knows its view by, and the helpers `plainClick` (5.15), `coverPlace` (6.7),
+`justClosed` (6.4.1), `mayOpenList` (6.3), `onScrollBar` (5.2) and `setText` (6.5). The Lookup design's view,
 `LookupDesignView`, is in `src/lookupView.ts` (4.16).
 
-`control/NToNMultiSelect/src/view.ts`, `ViewState`, `ControlView` and `ViewCallbacks` (about lines 7–105, shortened):
+`control/NToNMultiSelect/src/view.ts`, `ViewState`, `ControlView` and `ViewCallbacks` (about lines 7–108, shortened):
 
 ```ts
 export interface ViewState {
@@ -1937,8 +1949,8 @@ export interface ViewCallbacks {
 }
 ```
 
-`ViewState` also carries what only the Lookup design draws (`lookForPlaceholder`, `tableName`, `tableIconVector`,
-`chipText`, `maxSelections`; 4.2.3). `onOpenRecord` opens the record in a dialog too, with *Open selected records* =
+`ViewState` also carries what only the Lookup design draws (`formLabel`, `lookForPlaceholder`, `tableName`,
+`tableIconVector`, `chipText`, `maxSelections`; 4.2.3). `onOpenRecord` opens the record in a dialog too, with *Open selected records* =
 *Yes, in a dialog* (5.15).
 
 **Public methods.** Besides the constructor, these are the methods of `ControlView`, which `LookupDesignView` has too:
@@ -1968,6 +1980,9 @@ export interface ViewCallbacks {
 | `visitedRows` | Selected rows the mouse has left (drawn lighter, like the native list). |
 | `placeAbove`, `clippingAncestors`, `followFrame` | Positioning of the floating list (see 6.7). |
 | `chipsShownAtPress`, `tapped` | Touch handling (see 6.8). |
+| `held`, `holdTimer`, `pressListeners` | A press outside the field is on its way: the field keeps its size until the click is over (`holdLook`, see 6.3). |
+| `resumeAt`, `messageClosedAt` | The row the keys were on when a message closed the list: the next key that opens it goes on from there. When that was (see 6.4.1). |
+| `seenError` | The message that already showed as the list opened: only another one closes it (see 6.7). |
 | `announcing`, `announceTimer` | Screen reader announcements (see 6.6). |
 
 **Why plain DOM?** The class comment says it: "Renders the control with plain DOM (no framework) so it is tiny, fast
@@ -3438,7 +3453,7 @@ Its read is **quiet**: it does not keep the page from closing, since the names a
 
 **`CopyWriter`** is how the copy reaches the server. The controller provides it (`startCopy` in `index.ts`).
 
-`control/NToNMultiSelect/src/namesCopy.ts`, `CopyWriter` (about lines 44–63):
+`control/NToNMultiSelect/src/namesCopy.ts`, `CopyWriter` (about lines 44–65):
 
 ```ts
 export interface CopyWriter {
@@ -3450,6 +3465,8 @@ export interface CopyWriter {
     write(value: string | null, version?: string): Promise<void>;
     /** `step`: whether reading the saved links (see readSaved, readHostAndLinks) or writing the column failed. */
     onError(error: unknown, step: "read" | "write"): void;
+    /** The column holds the names of the saved links: just written, or found right. */
+    onRight?(): void;
     /**
      * The records linked to the record now, as saved on the server (those the user can read). When the writer has it,
      * the copy writes their names rather than the page's (see NamesCopy.namesToWrite).
@@ -3466,6 +3483,7 @@ export interface CopyWriter {
 The controller's writer has `readHostAndLinks`; `readSaved` remains for a writer without it. `quiet` is set for the
 read of a check (above). The controller's `separator` is a getter (`startCopy`, 5.4.3) that asks `namesSeparator()`
 at each write, since the copies of the field on the page may come and go; `update` and `run` build the text with it.
+`onRight` takes away the message about an earlier copy that failed (5.4.4).
 The full flow, including the read before each write and what happens when the record changed meanwhile, is in 5.4.3.
 
 **Who uses it.** `index.ts` (`startCopy`, `updateSummary`, `finishDetached`; `namesText` also in `syncHost`,
@@ -3825,7 +3843,7 @@ then a value typed there can satisfy a required column without a pick.
 
 ### 4.15 `src/text.ts`: text helpers
 
-**Purpose.** Three small functions on text, shared by the names copy, the list and the search.
+**Purpose.** Four small functions on text, shared by the names copy, the list, the search and the field's label.
 
 `control/NToNMultiSelect/src/text.ts`, `cutText` and `oneLine` (about lines 6–24):
 
@@ -3858,7 +3876,15 @@ export function oneLine(text: string, max: number): string {
   a column under each option, and of a chip text column, on one line, line breaks of a multiple lines of text column
   included.
 
-**`searchKey(text)`** (about lines 26–35) folds case and accents, so that "resume" finds "Résumé", like the native
+**`withoutDescription(label, description)`** (about lines 26–37) gives a field's label without the column's description.
+The app passes a control both as one text, `context.mode.label` = "Project skills - The skills the project needs", and
+the description alone in `context.parameters.value.attributes.Description`, both in the user's language. The
+description is taken off the end with the separator before it; a label that doesn't end with a separator and the
+description stays as it is. `formLabel` in `index.ts` calls it for the texts that show (all but the heading with *List
+header* = `label and tooltip`); screen readers keep the whole
+text, as in the native multi-select choice field.
+
+**`searchKey(text)`** (about lines 39–48) folds case and accents, so that "resume" finds "Résumé", like the native
 search: it splits each letter from its accent marks (Unicode NFD), removes the marks (U+0300 to U+036F) and puts the
 text in lower case. It is the one comparison of the search, in two places: the controller's keys of the records a list
 of up to 500 keeps (`allOptionsKeys`, 5.2.1), and the Lookup design's view, which shows first, on the line that
@@ -3885,7 +3911,7 @@ lookup** link, and the single-record mode (an N:N field always holds several val
 | `cornerSearch` | *Magnifier* = *Always, in the bottom corner* | A second magnifier at the end of the chips' line, for the mouse only, which shows while the search row is hidden. |
 | `collapse` | *+N* | The chips past the first line are counted on "+N" (`fit`). Off, every chip shows. |
 | `showIcon` | *Table icons* | The table's icon on the chips and the rows. |
-| `headerText`, `hideHeader`, `blankHeader`, `labelHeader` | *List header* | The heading's text instead of the plural name; no heading bar (`none`); the bar without text (`blank`); the field's label (`label`). |
+| `headerText`, `hideHeader`, `blankHeader`, `labelHeader`, `tooltipHeader` | *List header* | The heading's text instead of the plural name; no heading bar (`none`); the bar without text (`blank`); the field's label (`label`); with it, the column's description after the label (`label and tooltip`). |
 | `hideEmptyFoot` | *Show + New button* = *No, and no strip at the bottom of the list* | The strip at the bottom of the list shows only to hold a command (More...). |
 | `theme` | (the app's theme) | The colours (`applyTheme`, 4.17). |
 | `chipColumns`, `chipBrackets`, `chipSeparator` | *Chip text columns*, *Chip text format*, *Chip text separator* | What a chip shows after the name (`chipText`, 5.16). |
@@ -3933,8 +3959,9 @@ as in the Classic view; `destroy` also removes the open list and the rows kept f
 * While the list is open, Tab and Shift+Tab stay in the field and its list (`loop`), as in the native lookup; Escape
   closes the list, and Tab then moves on. Text typed stays in the search box when the list closes; a press outside the
   field drops it (`watchText`).
-* Closing the list keeps its rows for the next opening (`kept`): the list opens again at its top without building them
-  anew, unless the records listed, the text searched or the icon changed meanwhile.
+* Closing the list keeps its rows for the next opening (`kept`): the list opens again at its top (after a message closed
+  it, on the row the keyboard was on, 6.10.5) without building them anew, unless the records listed, the text searched or
+  the icon changed meanwhile.
 
 Chapter 6.10 describes the Lookup design's behaviour in detail: the keyboard, *Search row* and *Magnifier*, the list's
 placement, checkboxes and *Select all*, More details, the table icons and the list kept between openings.
@@ -3949,6 +3976,7 @@ placement, checkboxes and *Select all*, More details, the table icons and the li
 | `chipElements` | The chip of each record shown, with what it was built from. |
 | `renderedOptions`, `renderedTerm`, `renderedIcon`, `rowFor`, `drawn` | What the rows were built from, the row of each record, and the look each row was last drawn with. |
 | `kept` | The rows kept while the list is closed. |
+| `resumeRow`, `messageClosedAt` | The row the keyboard was on when a message closed the list: Enter opens the list there again. When that was (6.10.5). |
 | `autoLoads`, `autoBase` | Pages loaded by themselves in a row without a new row to show. |
 | `down`, `clippingAncestors`, `followFrame`, `openedVisible` | Positioning of the open list (`down`: its side, kept while it is open). |
 | `textWatch` | While text is in the search box: the listeners that drop it on a press outside the field. |
@@ -4022,13 +4050,13 @@ once per page with the id `STYLE_ID` (3.6). Every class starts with `nlk-`, and 
 | Class | Element | State classes |
 | --- | --- | --- |
 | `nlk` | The root of the field | |
-| `nlk-box` | The grey box (`#f5f5f5`, rounded corners); its blue underline shows while the field has the focus | `nlk-readonly`, `nlk-all` (every chip shows: expanded, or *+N* Off; past about ten lines it scrolls), `nlk-on-hover` and `nlk-on-click` (*Search row*), `nlk-active` (the list is open), `nlk-hold` (a press outside the field keeps the search row until the click is over, 6.10) |
+| `nlk-box` | The grey box (`#f5f5f5`, rounded corners); its blue underline shows while the field has the focus | `nlk-readonly`, `nlk-all` (every chip shows: expanded, or *+N* Off; past about ten lines it scrolls), `nlk-on-hover` and `nlk-on-click` (*Search row*), `nlk-active` (the list is open), `nlk-hold` (the search row stays: during a press outside the field until the click, and while the window is without the focus, 6.10.4) |
 | `nlk-line`, `nlk-chips`, `nlk-chip` | The chips' line, the chips (one line of 32 px while collapsed), a chip (`#ebf3fc`, its text `#115ea3`) | `nlk-saving` (opacity 0.6) |
 | `nlk-chip-icon`, `nlk-chip-link`, `nlk-chip-text`, `nlk-chip-del` | A chip's icon, its name (underlined when it opens the record), the text in it, its × | `nlk-plain` (a name that opens nothing, `aria-disabled="true"`) |
 | `nlk-btn`, `nlk-plus`, `nlk-search`, `nlk-corner` | The buttons: "+N" (or Collapse), the magnifier, the corner magnifier | `nlk-end` (Collapse, at the end of the last line) |
 | `nlk-inputrow`, `nlk-input`, `nlk-empty-ro` | The search row, the search box, the box of an empty read-only field | `nlk-dash` ("---" in an idle empty field) |
 | `nlk-pop` | The open list | |
-| `nlk-head`, `nlk-head-text`, `nlk-head-note` | The heading bar, its text, the number selected | |
+| `nlk-head`, `nlk-head-text`, `nlk-head-note` | The heading bar, its text, the number selected | `nlk-head-clip` (*List header* = `label and tooltip`: the text on three lines at most) |
 | `nlk-results`, `nlk-list`, `nlk-row` | The results, the rows (at most 225 px high, then they scroll), a row (at least 48 px high; *Select all* is `nlk-all-row`, 36 px) | `nlk-noicon`, `nlk-saving`; `aria-disabled="true"` (blocked by the limit) |
 | `nlk-row-icon`, `nlk-row-info`, `nlk-row-more`, `nlk-row-check`, `nlk-cb`, `nlk-row-count` | A row's icon, its name and columns, More details, its checkbox, the count of *Select all* | `nlk-sel` (a ticked checkbox) |
 | `nlk-msg` | A message in the list ("Loading…", "No records found.", an error) | |
@@ -4171,7 +4199,7 @@ Step by step (`initialize` in `index.ts`):
     starts loading it 50 ms later; a saved record's list is already on its way or done. A list that failed is not asked
     for again until the list is opened.
 
-`control/NToNMultiSelect/index.ts`, `initialize` (about lines 1104–1120, shortened):
+`control/NToNMultiSelect/index.ts`, `initialize` (about lines 1114–1130, shortened):
 
 ```ts
 // Use the latest context: the record may have been saved while the metadata was loading.
@@ -4213,7 +4241,9 @@ names in bold: the idle look in 6.2. The Lookup design shows the chips in the gr
 
 ### 5.2 Opening the list
 
-The list opens from the chevron, ↓ or Alt+↓, Enter, typing, or any click in the box when *Open list on click* is Yes.
+The list opens from the chevron, ↓ or Alt+↓, Enter, typing, or any click in the box when *Open list on click* is Yes
+(but not from a press on the scroll bar of the values: `onScrollBar`, which also knows one that lies over the values,
+except on a touch screen).
 The view calls `callbacks.onOpen()`, which runs `ensureOptions`. With *Load the list* = *When the form opens* (the
 default), the list was usually loaded already by `warmOptions` and opens at once; with *When the list is first
 opened*, this first opening loads it (5.14).
@@ -4229,7 +4259,7 @@ below about the requests, the modes and the search is the same in both designs.
 
 #### 5.2.1 One request decides the mode
 
-`control/NToNMultiSelect/index.ts`, `ensureOptions` (about lines 3137–3155):
+`control/NToNMultiSelect/index.ts`, `ensureOptions` (about lines 3205–3223):
 
 ```ts
 this.optionsPromise = (async () => {
@@ -4294,7 +4324,7 @@ sequenceDiagram
     C->>V: render (rows)
 ```
 
-**The part of `applySearch` that runs on each keystroke.** `control/NToNMultiSelect/index.ts`, `applySearch` (about lines 3217–3231):
+**The part of `applySearch` that runs on each keystroke.** `control/NToNMultiSelect/index.ts`, `applySearch` (about lines 3285–3299):
 
 ```ts
 if (immediate) {
@@ -4345,7 +4375,7 @@ When the user scrolls to within 70 pixels of the end of the list, the view calls
 The view also asks for the next page when the arrow keys go past the last row loaded (6.4.1). `loadMore` does nothing
 once the control is destroyed, while a page is on its way, or when there is no next page.
 
-`control/NToNMultiSelect/index.ts`, `loadMore` (about lines 3271–3281):
+`control/NToNMultiSelect/index.ts`, `loadMore` (about lines 3339–3349):
 
 ```ts
 // The next link already carries the filter, search term and ordering; it must keep its page size.
@@ -4449,7 +4479,7 @@ sequenceDiagram
     C->>C: subgrid refresh in 600 ms,<br/>names copy, other instances re-read
 ```
 
-`control/NToNMultiSelect/index.ts`, `onToggle` (about lines 2698–2734):
+`control/NToNMultiSelect/index.ts`, `onToggle` (about lines 2765–2802):
 
 ```ts
 private onToggle(items: Item[], select: boolean): void {
@@ -4471,7 +4501,8 @@ private onToggle(items: Item[], select: boolean): void {
             return;
         }
     }
-    this.error = null;
+    // The message that the names can't be saved stays until they are, rather than come back after every change.
+    if (this.error !== this.copyError) this.error = null;
     // A value picked again and taken away again isn't linked again (see relinkTakenBack).
     if (!select) for (const item of items) this.takenBack.delete(item.id);
     const send = select ? this.takeBack(items) : this.holdBackLast(engine, items);
@@ -4545,7 +4576,7 @@ flows, integrations and the Web API are not limited at all. To make the limit ho
 *Maximum selections = 2, reached: `render` passes `maxReached` and the note `maxReached(max)`, the view draws the
 other rows with `is-disabled` (`drawRow`), and + New is hidden (`canCreate` is false).*
 
-**Errors during a batch.** `control/NToNMultiSelect/index.ts`, `onWriteError` (about lines 1563–1594):
+**Errors during a batch.** `control/NToNMultiSelect/index.ts`, `onWriteError` (about lines 1599–1633):
 
 ```ts
 /** Reports a failed write; returns whether it may have been saved all the same (see mayHaveSaved). */
@@ -4569,6 +4600,7 @@ private onWriteError(engine: SyncEngine, item: Item, operation: "add" | "remove"
         return mayHaveSaved(error);
     }
     if (mayHaveSaved(error)) this.batchUnknown = true;
+    const failed = this.batchErrors === 0 ? new Map<string, LinkChange>() : this.failedChanges?.changes;
     this.batchErrors += 1 + dropped;
     if (this.batchErrors === 1) {
         this.batchFirstError = reason;
@@ -4577,6 +4609,8 @@ private onWriteError(engine: SyncEngine, item: Item, operation: "add" | "remove"
         if (this.batchErrors === 1 + dropped) this.batchFirstError = reason;
         this.error = `${this.t.manyFailed(this.batchErrors)} ${this.batchFirstError}`;
     }
+    // Changes dropped with it are never sent: the message stays.
+    this.failedChanges = failed && !dropped ? { message: this.error, changes: failed.set(item.id, operation) } : null;
     this.render();
     return mayHaveSaved(error);
 }
@@ -4613,7 +4647,7 @@ function mayHaveSaved(error: unknown): boolean {
 ```
 
 **After the batch** (`onSettled`, once nothing is left in flight and no read of the saved links is due, 4.4).
-`control/NToNMultiSelect/index.ts`, `onSettled` (about lines 1619–1693):
+`control/NToNMultiSelect/index.ts`, `onSettled` (about lines 1672–1747):
 
 ```ts
 private onSettled(engine: SyncEngine, changed: boolean): void {
@@ -4622,6 +4656,7 @@ private onSettled(engine: SyncEngine, changed: boolean): void {
         if (away) this.finishDetached(engine, away, changed);
         return;
     }
+    this.dropSettledError(engine);
     const hadErrors = this.batchErrors > 0;
     const unknown = this.batchUnknown;
     const markedPeers = this.markedPeers;
@@ -4704,6 +4739,11 @@ private onSettled(engine: SyncEngine, changed: boolean): void {
   record*: changes made while these links were written, or a new record's carried pick taken away meanwhile, 5.6):
   the page's names are then not the saved ones.
 * After any failure the field reads the saved links again (`scheduleResync`), and so shows them as they are.
+* **The message goes once its changes are saved after all** (`dropSettledError`, below): `failedChanges` holds the
+  message of the last failures with the changes it is about, and `onSettled`, which also runs after each read of the
+  saved links, takes it away when the engine has every one of them saved: the record's next save wrote them (*With the
+  record*), or a read found them saved. A message that also counts queued changes that were dropped stays: those are
+  never sent.
 * The rest serves *Save the selection* = *With the record* (5.11.4, 5.12.2). When the record's save stored the names
   (`storedNames`), the copy only checks them against the saved links once the save's links are all written
   (`updateSummary(true, true)`), and when some of those links were refused, or the read before a required column's last
@@ -4713,6 +4753,21 @@ private onSettled(engine: SyncEngine, changed: boolean): void {
   after such a read too; a refused link, or a failed read (`onCheckFailed`, 5.11.2), marks the round as failed, and once
   the field's links are done, `finishBefore` (5.12.2) is called, a moment later, outside the OnSave handler that
   released them.
+
+`control/NToNMultiSelect/index.ts`, `dropSettledError` (about lines 1661–1670):
+
+```ts
+/**
+ * The message about changes that failed goes once all of them are saved after all: written by the record's next save
+ * (With the record), or found saved by a read (the server had saved a change in spite of the error).
+ */
+private dropSettledError(engine: SyncEngine): void {
+    const failed = this.failedChanges;
+    if (!failed || ![...failed.changes].every(([id, change]) => engine.isConfirmed(id) === (change === "add"))) return;
+    this.failedChanges = null;
+    if (this.error === failed.message) this.error = null;
+}
+```
 
 A value removed with its × goes through `toggle` too; where the focus goes afterwards is described in 6.4.2. In the
 Lookup design it goes through `remove`, and the focus goes back to the search box (or to the first chip when the field
@@ -4749,14 +4804,14 @@ The copy is written:
   (`NamesCopy.refresh`). The field then shows the saved links again (its re-read after a failure, 5.3), and the
   subgrids and the other instances of the control on the page read them again;
 * after a re-read that found other records linked than before, a link added or removed elsewhere, for example in a
-  subgrid on the same form (`loadSelected` calls `updateSummary`, 5.5), unless the field is read-only (`readOnly`,
-  5.9.2): it then shows the links but leaves the host column alone, as its user cannot edit it. The names copy plug-in,
-  or the next change made where the field can be edited, copies them. The field's own changes still finish with their
-  copy (`onSettled`), also when the field became read-only while they were on their way. A re-read that only finds
-  linked records renamed, for example after a record opened in a dialog was closed (5.15), shows the new names but
-  writes nothing: the records are compared as a set (`sameIdSet`), whatever their order. Renames are copied by the
-  names copy plug-in's Update step (8.11). Before 1.2.0 the control copied a rename that changed the alphabetical
-  order, and not one that did not;
+  subgrid on the same form (`loadSelected` calls `updateSummary`, 5.5), also when the record is left before that re-read
+  (`finishGridChange`, 5.5.2), unless the field is read-only (`readOnly`, 5.9.2): it then shows the links but leaves the
+  host column alone, as its user cannot edit it. The names copy plug-in, or the next change made where the field can be
+  edited, copies them. The field's own changes still finish with their copy (`onSettled`), also when the field became
+  read-only while they were on their way. A re-read that only finds linked records renamed, for example after a record
+  opened in a dialog was closed (5.15), shows the new names but writes nothing: the records are compared as a set
+  (`sameIdSet`), whatever their order. Renames are copied by the names copy plug-in's Update step (8.11). Before 1.2.0
+  the control copied a rename that changed the alphabetical order, and not one that did not;
 * for writes that finish after the control is gone, once they are all done (`finishDetached` updates the copy it was
   handed, 5.8), also after a write of unknown outcome, and also when the form was closed in the middle of a batch;
 * with *Save the selection* = *With the record*, the record's own save carries the names in the host column, and the
@@ -4782,7 +4837,7 @@ into the host column* says (`boundToRecordName`, 5.11.1): a save there builds it
 handlers are done, and could otherwise carry into the record's name the names that a change made meanwhile shows in
 the column.
 
-`control/NToNMultiSelect/index.ts`, `updateSummary`, `copiesNames`, `boundToRecordName` and `hostCopy` (about lines 1806–1857):
+`control/NToNMultiSelect/index.ts`, `updateSummary`, `copiesNames`, `boundToRecordName` and `hostCopy` (about lines 1860–1911):
 
 ```ts
 private updateSummary(force = false, check = false, wrote = false): void {
@@ -4898,7 +4953,7 @@ stored the names (`check`, 5.11.4). The read of a check is quiet: `run` passes `
 read then does not count toward the "leave page?" guard (5.8). Any other update asked for meanwhile makes the read an
 ordinary one again.
 
-`control/NToNMultiSelect/src/namesCopy.ts`, `NamesCopy.refresh`, `update` and `run` (about lines 119–203):
+`control/NToNMultiSelect/src/namesCopy.ts`, `NamesCopy.refresh`, `update` and `run` (about lines 121–209):
 
 ```ts
 public refresh(writer: CopyWriter, check = false): void {
@@ -4963,10 +5018,14 @@ private async run(): Promise<void> {
                 continue;
             }
             if (host) this.saved = host.value;
-            if (value === this.saved) continue;
+            if (value === this.saved) {
+                writer.onRight?.();
+                continue;
+            }
             try {
                 await (host ? writer.write(value, host.version) : writer.write(value));
                 this.saved = value;
+                writer.onRight?.();
             } catch (error) {
                 if (error instanceof DataverseError && error.status === 412 && ++conflicts <= MAX_CONFLICTS) {
                     // Changed meanwhile: read the record and its links again, and write what they say now.
@@ -5023,7 +5082,7 @@ saved (about 120 ms with the earlier read of the links alone, 67 ms without any 
 the combined read took 441–447 ms, against 405–501 ms for the links alone. Picking is not slower: the read and the
 write happen after the link is saved, while the user goes on.
 
-**The writer the controller builds.** `control/NToNMultiSelect/index.ts`, `startCopy` (about lines 1883–1905):
+**The writer the controller builds.** `control/NToNMultiSelect/index.ts`, `startCopy` (about lines 1937–1965):
 
 ```ts
 const separator = () => this.namesSeparator();
@@ -5037,6 +5096,12 @@ const copy: HostCopy = {
         },
         write: (value, version) => trackCopy(data.updateRecord(recordId, host, value, version)),
         onError: (error, step) => this.onCopyFailed(copy, error, label, t, step),
+        onRight: () => {
+            if (copy !== this.copy || this.copyError === null) return;
+            if (this.error === this.copyError) this.error = null;
+            this.copyError = null;
+            this.render();
+        },
         // A quiet read (a check of names the record's save stored) doesn't keep the page from closing (see
         // installUnloadGuard): the save stored the names, so nothing is lost if the page goes meanwhile.
         readHostAndLinks: async (quiet) => {
@@ -5073,8 +5138,10 @@ const copy: HostCopy = {
 | Write refused because the record changed after the read (412) | None, at first | The copy reads the record and its links again and writes what they say now, up to 3 times in one run. A fourth refusal is reported like a failed write. |
 | Write fails | "The names could not be copied into *Label*: " + an update reason, for example "You don't have permission to change this record. (prvWrite...)" | The column's value is now unknown, so the next change writes for sure. An update that came in during the write is still done. |
 
-The message appears under the field, or as an app notification when the control is already gone (`onCopyFailed`). The
-links themselves are never undone because of a failed copy.
+The message appears under the field, or as an app notification when the control is already gone (`onCopyFailed`). Under
+the field, it stays through further changes (`onToggle`, 5.3), which each try the copy again, and goes once a later copy
+has written the names or found them right (`CopyWriter.onRight`, `copyError`), or with **Dismiss**. The links themselves
+are never undone because of a failed copy.
 
 ![The names copy failed](images/message-copy-failed.png)
 
@@ -5115,7 +5182,7 @@ When a user adds or removes a record in a subgrid, the grid reloads and fires it
 it (`watchSubgrids`). But the grid also fires OnLoad when **the control** refreshed it. These "echoes" are not someone
 else's change, so they are counted and ignored.
 
-`control/NToNMultiSelect/index.ts`, `onSubgridLoad` (about lines 749–755):
+`control/NToNMultiSelect/index.ts`, `onSubgridLoad` (about lines 755–762):
 
 ```ts
 private readonly onSubgridLoad = (): void => {
@@ -5123,12 +5190,14 @@ private readonly onSubgridLoad = (): void => {
         this.echoesLeft--;
         return;
     }
+    if (!this.readOnly()) this.gridChanges++;
     this.scheduleResync();
 };
 ```
 
 `echoesLeft` is set to the number of grids the control refreshed, for 3 seconds (`SELF_REFRESH_WINDOW_MS`). Any other
-OnLoad starts a re-read 400 ms later (`scheduleResync`, `RESYNC_DEBOUNCE_MS`).
+OnLoad starts a re-read 400 ms later (`scheduleResync`, `RESYNC_DEBOUNCE_MS`). `gridChanges` counts it while the field
+can be edited, for a record that is left before that re-read (below).
 
 ```mermaid
 sequenceDiagram
@@ -5156,14 +5225,17 @@ sequenceDiagram
 ```
 
 `loadSelected` always waits first for the engine's own writes (and for writes of an earlier instance on the same
-record), then reads; with `isResync = true` it also copies the names when other records are linked than before (a
-link added or removed elsewhere: `sameIdSet` compares the records as a set, whatever their order, so a rename alone
-writes nothing, 5.4.1), unless the field is read-only (`readOnly`, 5.9.2): its user cannot edit it, so it shows the
-links but leaves the host column alone (the names copy plug-in, or the next change made where the field can be
-edited, copies them, 5.4.1). If the engine's `version` changed during the read, the user clicked something in the
-meantime, so the result may be stale: it reads again later instead of using it.
+record), then reads; with `isResync = true` it also copies the names when other records are linked than before (a link
+added or removed elsewhere: `sameIdSet` compares the records as a set, whatever their order, so a rename alone writes
+nothing, 5.4.1), unless the field is read-only (`readOnly`, 5.9.2): its user cannot edit it, so it shows the links but
+leaves the host column alone (the names copy plug-in, or the next change made where the field can be edited, copies
+them, 5.4.1). What is compared is the saved links the field knew (`confirmedItems`), not what it shows: with *Save the
+selection* = *With the record*, it can show the same change already, still waiting for the save. While changes wait, the
+copy takes the names of the saved links, not the page's (`updateSummary(true)`). If the engine's `version` changed
+during the read, the user clicked something in the meantime, so the result may be stale: it reads again later instead of
+using it.
 
-`control/NToNMultiSelect/index.ts`, `loadSelected` (about lines 1392–1456, shortened):
+`control/NToNMultiSelect/index.ts`, `loadSelected` (about lines 1424–1492, shortened):
 
 ```ts
 this.readsWaiting++;
@@ -5173,6 +5245,7 @@ try {
     await engine.whenIdle();
     const version = engine.version;
     const marks = this.staleMarks;
+    const gridChanges = this.gridChanges;
     const begun = ++this.readsBegun;
     waiting = false;
     this.readsWaiting--;
@@ -5189,9 +5262,10 @@ try {
         this.scheduleResync();
         return true;
     }
-    const before = engine.selected();
+    const before = engine.confirmedItems();
     engine.setConfirmed(items);
     this.readsDone++;
+    this.gridChangesRead = Math.max(this.gridChangesRead, gridChanges);
     this.lastReadBegun = Math.max(this.lastReadBegun, begun);
     this.relinkTakenBack(engine, begun);
     // Read once the other instances' writes were done, and none of them has changed the links since.
@@ -5202,8 +5276,10 @@ try {
     // Links changed elsewhere (a subgrid, another tab or user): a read-only field shows them but leaves the host
     // column alone, as its user can't edit it (the names copy plug-in, or the next change where the field can be
     // edited, copies them). Its own changes still finish with their copy (see onSettled).
-    if (isResync && !this.readOnly() && !sameIdSet(before, engine.selected())) {
-        this.updateSummary();
+    // Compared as saved, not as shown: with With the record, the field can show the same change already, still
+    // waiting for the save.
+    if (isResync && !this.readOnly() && !sameIdSet(before, items)) {
+        this.updateSummary(engine.hasHeldChanges());
     }
     // ...
 } catch (error) {
@@ -5227,6 +5303,37 @@ try {
     if (this.readDue && this.readsWaiting === 0 && this.readsOnTheirWay === 0 && !this.destroyed) {
         this.readDue = false;
         void this.loadSelected(this.initToken, true);
+    }
+}
+```
+
+**The record left before the re-read.** The user can change a subgrid and close the record, or open another one, before
+the field has read the links again. `retireEngine` (5.8) therefore calls `finishGridChange` first: when a subgrid
+reported a change that no read has seen (`gridChanges`, `gridChangesRead`), and the field copies the names, it reads the
+saved links once more, and copies their names when they are not the links the field knew. A subgrid that only loaded
+costs that one read, and writes nothing.
+
+`control/NToNMultiSelect/index.ts`, `finishGridChange` (about lines 1335–1354):
+
+```ts
+/**
+ * The record is left before a change a subgrid reported was read (see scheduleResync): the saved links are read once
+ * more, and their names copied when they aren't the links this field knew. A subgrid that only loaded writes nothing.
+ */
+private async finishGridChange(): Promise<void> {
+    const due = this.gridChanges > this.gridChangesRead;
+    this.gridChangesRead = this.gridChanges;
+    const engine = this.engine;
+    const data = this.data;
+    const recordId = engine?.getRecordId();
+    if (!due || !engine || !data || !recordId || !this.selectedLoaded || !this.copiesNames()) return;
+    const copy = this.copy ?? this.startCopy(recordId, this.recordKey(recordId), data);
+    if (!copy) return;
+    try {
+        const items = await data.loadSelected(recordId);
+        if (!sameIdSet(engine.confirmedItems(), items)) copy.names.refresh(copy.writer);
+    } catch (error) {
+        console.error(`[${CONTROL_NAME}] reading the links after a change in a subgrid failed`, error);
     }
 }
 ```
@@ -5340,7 +5447,7 @@ for a save.
   the orphan takes its picks as they are now (`holdForCreate`), not what an earlier save carried that never reported.
   A field hidden and shown again while the save is under way takes that save over (`adoptOrphan`, below).
 
-`control/NToNMultiSelect/index.ts`, `onNewRecordSave`, `followNewRecordSave`, `onNewRecordSaveLate` and `onNewRecordSaveFailed` (about lines 2535–2597, shortened):
+`control/NToNMultiSelect/index.ts`, `onNewRecordSave`, `followNewRecordSave`, `onNewRecordSaveLate` and `onNewRecordSaveFailed` (about lines 2602–2664, shortened):
 
 ```ts
 /**
@@ -5438,7 +5545,7 @@ there. The picks of an unsaved record still never go to another existing record 
 followed form's own id); moving to another record from a new-record form also replaces the form context and makes the
 control again, so the orphan, keyed by the old form's entity object, is not adopted there.
 
-`control/NToNMultiSelect/index.ts`, `adoptOrphan` (about lines 1346–1367):
+`control/NToNMultiSelect/index.ts`, `adoptOrphan` (about lines 1378–1399):
 
 ```ts
 private adoptOrphan(): void {
@@ -5614,7 +5721,7 @@ save left to store their names: the copy writes them at once (`NamesCopy.update`
 
 `finishDetached` runs after each batch of the detached engine, and finishes the job when nothing is left.
 
-`control/NToNMultiSelect/index.ts`, `finishDetached` (about lines 1695–1741):
+`control/NToNMultiSelect/index.ts`, `finishDetached` (about lines 1749–1795):
 
 ```ts
 private finishDetached(engine: SyncEngine, away: Detached, changed: boolean): void {
@@ -5700,7 +5807,7 @@ A **lost connection** in the browser is a different case: requests fail with a n
 (4.6). If they still fail, the user sees "Can't reach the server. Check your connection and try again.", and the rest
 of the batch is cancelled. When the browser fires its `online` event, `onOnline` recovers.
 
-`control/NToNMultiSelect/index.ts`, `onOnline` (about lines 756–771):
+`control/NToNMultiSelect/index.ts`, `onOnline` (about lines 766–781):
 
 ```ts
 private readonly onOnline = (): void => {
@@ -5723,7 +5830,7 @@ private readonly onOnline = (): void => {
 
 #### 5.9.2 Read-only
 
-`control/NToNMultiSelect/index.ts`, `readOnly` and `columnLocked` (about lines 2685–2692):
+`control/NToNMultiSelect/index.ts`, `readOnly` and `columnLocked` (about lines 2752–2759):
 
 ```ts
 private readOnly(): boolean {
@@ -5777,7 +5884,7 @@ value (5.11).
 
 `syncHost`, at the end of every `render`, puts names into the host column on the form.
 
-`control/NToNMultiSelect/index.ts`, `syncHost` (about lines 3412–3505, shortened):
+`control/NToNMultiSelect/index.ts`, `syncHost` (about lines 3481–3574, shortened):
 
 ```ts
 private syncHost(): void {
@@ -5840,7 +5947,7 @@ the record can be created; once it is saved, the field is required again and ask
 
 On a saved record with a required host column, every removal goes through `holdBackLast` (from `onToggle`, 5.3).
 
-`control/NToNMultiSelect/index.ts`, `holdBackLast` (about lines 2745–2770):
+`control/NToNMultiSelect/index.ts`, `holdBackLast` (about lines 2813–2838):
 
 ```ts
 private holdBackLast(engine: SyncEngine, items: Item[]): Item[] {
@@ -5912,7 +6019,7 @@ check blocks a save that would leave the column empty, and a save that replaces 
 its replacement is linked (`keepOne`, 4.4). A save whose removals leave one saved value has the engine read the links
 first, as `holdBackLast` does here: a value removed elsewhere meanwhile does not count (5.11.2).
 
-`control/NToNMultiSelect/index.ts`, `releaseHeldBack` (about lines 2886–2912):
+`control/NToNMultiSelect/index.ts`, `releaseHeldBack` (about lines 2954–2980):
 
 ```ts
 private releaseHeldBack(): void {
@@ -6007,7 +6114,7 @@ record*, the column also counts as an unsaved change while changes wait for the 
 record when *Copy names into the host column* = Yes), and with Event its OnChange runs at each change of the selection
 that waits, as for a new record's picks (5.11.4).
 
-`control/NToNMultiSelect/index.ts`, the end of `syncHost` (about lines 3428–3504, shortened):
+`control/NToNMultiSelect/index.ts`, the end of `syncHost` (about lines 3497–3573, shortened):
 
 ```ts
 const formSelection = this.config?.formSelection ?? "no";
@@ -6211,7 +6318,7 @@ first save, and from `updateView` when the control was placed on the page late (
 `HoldState`, asks the bridge to follow the record's saves (`followSaves`, 4.9) and tells the engine to hold
 (`SyncEngine.hold`, 4.4).
 
-`control/NToNMultiSelect/index.ts`, `startHolding` (about lines 1945–1977):
+`control/NToNMultiSelect/index.ts`, `startHolding` (about lines 2012–2044):
 
 ```ts
 /**
@@ -6364,7 +6471,7 @@ interface HoldState {
    unsaved changes: once it sends a save it reports none, and a later save's handler never changes an earlier save's
    decision.
 
-`control/NToNMultiSelect/index.ts`, `onHeldSave`, the end (about lines 2110–2127):
+`control/NToNMultiSelect/index.ts`, `onHeldSave`, the end (about lines 2177–2194):
 
 ```ts
 // The form saves the names with the record only when they are stored (see HoldState.savesNames).
@@ -6394,7 +6501,7 @@ if (members) {
   nothing and reports no OnPostSave, and nothing can refuse the save, so the changes are released at once.
 * **Otherwise** they wait for OnPostSave.
 
-`control/NToNMultiSelect/index.ts`, `onHeldPostSave` (about lines 2170–2192):
+`control/NToNMultiSelect/index.ts`, `onHeldPostSave` (about lines 2237–2259):
 
 ```ts
 /** OnPostSave of the record whose changes are held: a successful save writes the changes it carried. */
@@ -6453,7 +6560,7 @@ save takes one read longer (about 0.1 s; more on a record with many links, as th
   errors, so that a *Before* round's save is not made again (5.12.2). For a field already gone, they count as failures
   in its app notification (5.8).
 
-`control/NToNMultiSelect/index.ts`, `onCheckFailed` (about lines 1596–1617):
+`control/NToNMultiSelect/index.ts`, `onCheckFailed` (about lines 1635–1659):
 
 ```ts
 /**
@@ -6472,10 +6579,13 @@ private onCheckFailed(engine: SyncEngine, changes: { item: Item; change: LinkCha
         return;
     }
     const reason = friendlyError(error, this.t, "read");
+    const failed = this.batchErrors === 0 ? new Map<string, LinkChange>() : this.failedChanges?.changes;
     if (this.batchErrors === 0) this.batchFirstError = reason;
     this.batchErrors += changes.length;
     const [{ item, change }] = changes;
     this.error = this.batchErrors === 1 ? `${change === "add" ? this.t.addFailed(item.name) : this.t.removeFailed(item.name)} ${reason}` : `${this.t.manyFailed(this.batchErrors)} ${this.batchFirstError}`;
+    for (const failure of changes) failed?.set(failure.item.id, failure.change);
+    this.failedChanges = failed ? { message: this.error, changes: failed } : null;
     this.render();
 }
 ```
@@ -6488,7 +6598,7 @@ check is still owed (`storedNames`: `onSettled` makes it only once nothing waits
 under way or late, nothing on its way, released or waiting), the check waited only for the changes just dropped:
 `storedNames` is cleared and the check is made (`updateSummary(true, true)`, 5.11.4).
 
-`control/NToNMultiSelect/index.ts`, `onHeldDataLoad` (about lines 2199–2210):
+`control/NToNMultiSelect/index.ts`, `onHeldDataLoad` (about lines 2266–2277):
 
 ```ts
 private onHeldDataLoad(state: HoldState, loadState: number | null): void {
@@ -6513,7 +6623,7 @@ when the save has not reported in time (`saveNotReported`), when the field goes 
 the engine's earlier writes are done (`finishDetached`, through `Detached.kept`). If the save reports after all,
 `releaseHeld` puts the engine back while the links are written.
 
-`control/NToNMultiSelect/index.ts`, `parkLate` and `releaseHeld` (about lines 2230–2246):
+`control/NToNMultiSelect/index.ts`, `parkLate` and `releaseHeld` (about lines 2297–2313):
 
 ```ts
 /**
@@ -6581,7 +6691,7 @@ private releaseHeld(state: HoldState, changes: Map<string, LinkChange>, keepOne:
 * **A new record** keeps its picks for its first save (5.6). Once the record exists they are linked, and the record's
   later changes wait for its saves; the changes made while that first save was on its way wait for the next one.
 
-`control/NToNMultiSelect/index.ts`, `letGoOfHeld` and `dropKept` (about lines 2468–2533):
+`control/NToNMultiSelect/index.ts`, `letGoOfHeld` and `dropKept` (about lines 2535–2600):
 
 ```ts
 /**
@@ -6654,7 +6764,7 @@ private dropKept(state: HoldState): void {
 
 The form's next save and a kept state:
 
-`control/NToNMultiSelect/index.ts`, `onHeldSave`, a kept state (about lines 2046–2059):
+`control/NToNMultiSelect/index.ts`, `onHeldSave`, a kept state (about lines 2113–2126):
 
 ```ts
 // A kept state (its instance is gone) waits for a save under way, or one that reported late (see lateSaving):
@@ -6842,7 +6952,7 @@ interface BeforeMember {
 const beforeRounds = new Map<object, BeforeRound>();
 ```
 
-`control/NToNMultiSelect/index.ts`, `onHeldSave`, the round (about lines 2075–2109):
+`control/NToNMultiSelect/index.ts`, `onHeldSave`, the round (about lines 2142–2176):
 
 ```ts
 // Before the record is saved: only for saves the control can make again (see savesBefore); any other save goes
@@ -6895,7 +7005,7 @@ script added later included, and it sees whether one of them cancelled it.
 added, runs after `lastWord`: its cancel comes when the links are already on their way. Handlers registered when the
 form loads, or added before the save, are all seen. Register validation handlers when the form loads.
 
-`control/NToNMultiSelect/index.ts`, `lastWord` (about lines 2248–2264):
+`control/NToNMultiSelect/index.ts`, `lastWord` (about lines 2315–2331):
 
 ```ts
 /**
@@ -6945,7 +7055,7 @@ value, the engine first reads the saved links once (5.11.2), so the save made ag
 released them; a refused link, or a failed read of the saved links, marks the round as failed (`failed`,
 `failedMembers`). Once every field of the round is done, `finishRound` decides.
 
-`control/NToNMultiSelect/index.ts`, `finishRound` (about lines 2410–2429):
+`control/NToNMultiSelect/index.ts`, `finishRound` (about lines 2477–2496):
 
 ```ts
 private static finishRound(round: BeforeRound): void {
@@ -7033,7 +7143,7 @@ have run:
   takes the save then: a *Before* field whose handler runs later in that save finds it in `round.taken` and joins at
   once, its *Save & Close* or *Save & New* kept for the save made again.
 
-`control/NToNMultiSelect/index.ts`, `absorb`, `absorbSave`, `take` and `join` (about lines 2288–2348):
+`control/NToNMultiSelect/index.ts`, `absorb`, `absorbSave`, `take` and `join` (about lines 2355–2415):
 
 ```ts
 /**
@@ -7343,7 +7453,7 @@ this is the whole flow:
    but not columns with column security, with the *Search mode for large tables* (4.5). This makes searches slower on
    very large tables.
 
-`control/NToNMultiSelect/src/view.ts`, `rebuildRows`, the second line (about lines 773–790):
+`control/NToNMultiSelect/src/view.ts`, `rebuildRows`, the second line (about lines 814–831):
 
 ```ts
 const text = doc.createElement("div");
@@ -7388,7 +7498,7 @@ links (`now`, 5.1), and on a new record 50 ms after start-up. Measured in a deve
 at form load, and the rows on screen about 30 ms after the click. With *When the list is first opened* (`loadList`
 `"whenOpened"`), nothing is loaded until someone opens the list or types in the box.
 
-`control/NToNMultiSelect/index.ts`, `warmOptions` (about lines 1198–1213):
+`control/NToNMultiSelect/index.ts`, `warmOptions` (about lines 1208–1223):
 
 ```ts
 /**
@@ -7469,7 +7579,7 @@ Step by step:
    tab, or through the app in the mobile app, Outlook and offline (`context.navigation.openForm`). A dialog that fails
    to open is reported in the browser console.
 
-`control/NToNMultiSelect/index.ts`, `openRecord` (about lines 2648–2679):
+`control/NToNMultiSelect/index.ts`, `openRecord` (about lines 2715–2746):
 
 ```ts
 private async openRecord(item: Item): Promise<void> {
@@ -7544,7 +7654,7 @@ The flow:
 6. **What does not change.** The rows of the list, the search (the keys of a list of up to 500, and the search on the
    server) and the names copied into the host column (`namesText` takes the names alone) are as without the setting.
 
-`control/NToNMultiSelect/src/lookupView.ts`, `chipText` (about lines 493–504):
+`control/NToNMultiSelect/src/lookupView.ts`, `chipText` (about lines 512–523):
 
 ```ts
 /**
@@ -7611,7 +7721,7 @@ so it could not drop down otherwise." The list is placed with `position: fixed` 
 
 The look of the field is controlled by classes on the root element, set in one place.
 
-`control/NToNMultiSelect/src/view.ts`, `applyClasses` (about lines 534–546):
+`control/NToNMultiSelect/src/view.ts`, `applyClasses` (about lines 564–576):
 
 ```ts
 private applyClasses(): void {
@@ -7620,7 +7730,7 @@ private applyClasses(): void {
     cls.toggle("is-empty", !s || s.selected.length === 0);
     cls.toggle("is-disabled", !!s && (s.disabled || !!s.fatalError));
     cls.toggle("is-active", this.active && this.editable());
-    cls.toggle("is-focused", this.focused);
+    cls.toggle("is-focused", this.focused || this.held);
     cls.toggle("is-open", this.open);
     this.menu.classList.toggle("is-open", this.open);
     cls.toggle("is-expanded", this.expanded);
@@ -7633,7 +7743,7 @@ private applyClasses(): void {
 | --- | --- | --- | --- |
 | Idle | none of the ones below | `.ntnms-view`: the names in bold, comma separated, `---` when empty (blank while loading) | default |
 | Hover | `is-active` | Grey border; the values as chips with ×; the search row only when nothing is selected | `mouseenter` / `mouseleave` |
-| Focused | `is-focused` | Chips, the search box and the chevron | `focus` of the input or the values |
+| Focused | `is-focused` | Chips, the search box and the chevron | `focus` of the input or the values; kept during a press outside the field, and while the window is without the focus (6.3) |
 | List open | `is-open` (and `is-open` on the menu) | The floating list; the chevron points up | `openMenu` / `closeMenu` |
 | Expanded | `is-expanded` | All values, up to 136 px high with a scroll bar | "+N", chip navigation |
 | Read-only | `is-disabled` | Grey box with the names (links with *Open selected records*); no chips, no search row | `ViewState.disabled` or `fatalError` |
@@ -7673,7 +7783,7 @@ expanded field the same button says "less", but only when collapsing would hide 
 `measureOverflow` measures twice when the button's own width changed, because the button's width decides how many chips
 fit on the first line. A `ResizeObserver` measures again when the field changes width.
 
-`control/NToNMultiSelect/src/view.ts`, the "+N" / "less" click handler in `wireEvents` (about lines 1149–1165):
+`control/NToNMultiSelect/src/view.ts`, the "+N" / "less" click handler in `wireEvents` (about lines 1192–1208):
 
 ```ts
 this.expanded = !this.expanded;
@@ -7696,10 +7806,22 @@ else if (s && this.expanded && this.chipCurrent !== null) this.scrollChipIntoVie
 ```
 
 * "+N" shows all values, closes an open list, and puts the focus **on the values** with the first value highlighted.
-  The field stays expanded when the mouse leaves, until the focus leaves the field (a click outside or Tab away).
+  The field stays expanded when the mouse leaves, until Tab leaves the field or a click outside it is over.
 * "less" collapses and keeps the focus and the highlight.
-* When the focus leaves the field, the `focusout` handler collapses it, ends the highlight, closes the list and clears
-  any search text.
+* When the focus leaves the field, the `focusout` handler closes the list, clears any search text and ends the
+  highlight, and `fold` takes the field back to one line, without its search row.
+* A press outside the field (on **Dismiss** too) moves the focus at once. If the field folded then, everything below it
+  would move up under the pointer, and the click land elsewhere. So `holdLook` keeps the focused look (`held`) from the
+  `pointerdown` until the click. Where a click may open a list (`mayOpenList`: a button, a box, a link, or an icon in one
+  line with them, such as a date's calendar), the field folds before the click reaches what was pressed, so that the list
+  finds its place. Anything else (a picture, a map) gets the click first, because it may work out where it was clicked.
+  Without a click (the middle mouse button, a drag), the field folds 50 ms after a mouse's release, and 600 ms after a
+  touch's, whose click comes later; any other end of the press is as in the Lookup design, whose search row is held in the
+  same way (6.10.4). If the focus is back in the field by then, it stays as it is.
+* When the window loses the focus while the field has it (alt-tab), the list closes and the text and the highlight go,
+  but the field keeps its size: the press that brings the user back may be on something below it. Once the window has the
+  focus again, the field has it too, or folds if something else took it meanwhile. The print dialog takes the window's
+  focus too: on paper, both designs show the values as at rest (`@media print`).
 
 ![Many values, collapsed](images/many-values.png)
 
@@ -7716,8 +7838,10 @@ else if (s && this.expanded && this.chipCurrent !== null) this.scrollChipIntoVie
 **Open selected records.** With *Yes, in a new tab* or *Yes, in a dialog*, each chip's name is a real link
 (`<a target="_blank" rel="noopener noreferrer">`) built by `recordLink`, so Ctrl+click and middle-click work as for any link. The address comes from the
 controller (`recordUrl`): the current app's `main.aspx` with `pagetype=entityrecord`, the table and the id, so the
-record opens in the same app. The read-only field shows the names as links too (`renderViewLinks`). Where a browser
-tab cannot simply be opened (the mobile app, Outlook, offline), the controller sets `interceptLinks`, and a click goes
+record opens in the same app. The read-only field shows the names as links too (`renderViewLinks`). When the values are
+read again, those links stay as they are unless something changed; then the keyboard goes to the same record's new link,
+or to the first one. Where a browser tab cannot simply be opened
+(the mobile app, Outlook, offline), the controller sets `interceptLinks`, and a click goes
 to the controller instead (`onOpenRecord`), which opens the record with `context.navigation.openForm`, or in a dialog
 with *Yes, in a dialog* (below).
 
@@ -7757,6 +7881,16 @@ The highlight moves over one sequence of positions: `-1` (*Select all*, when sho
 `PAGE_STEP` (4) rows. `refreshRowsAndScroll` keeps the highlighted row in view, and `aria-activedescendant` tells screen
 readers which one it is (6.6).
 
+**After a message closed the list** (6.7, item 6), the row the keys were on is remembered (`resumeAt`), and the next key
+that opens the list goes on from there: ↓ on the row after it (but not ↓ still held down, which would cover the message
+again), Enter, and Space in the empty search box, on the row itself, without picking it (the chevron too). With fewer
+rows by then, it is the last record (`rowToResume`). Opened at its top instead, the same keys as before would reach
+*Select all*, and pick every record. The first Escape only forgets the row, so that an Escape meant for the list doesn't
+close a dialog around the form; typing and leaving the field forget it too.
+
+For a second (`justClosed`), some keys may still be meant for the list although they were on no row: the first Escape
+stays in the field all the same, and Backspace in the empty search box leaves the values alone, as with the list open.
+
 **Keys pressed while the list waits for its rows.** Every arrow and page key of the open list goes through `navigate`.
 While the list waits for its rows (`waitingForRows`: the first page, with *Load the list* = *When the list is first
 opened* always, or a new search), the key is kept in `pendingKeys` instead (`queueKey`), and `renderMenu` applies the
@@ -7765,7 +7899,7 @@ kept keys once the rows arrive (`applyPendingKeys`), as they would have moved th
 open quick create instead of picking a record. Enter picks nothing while the list waits for its rows or keys wait, and
 Space nothing while keys wait: the row the keys lead to is not known yet.
 
-`control/NToNMultiSelect/src/view.ts`, `navigate` (about lines 1545–1565):
+`control/NToNMultiSelect/src/view.ts`, `navigate` (about lines 1680–1700):
 
 ```ts
 /**
@@ -7807,7 +7941,7 @@ private navigate(key: NavigationKey): void {
 * Typing a new search, a click on a row or on *Select all*, or closing the list forgets the kept keys
   (`clearPendingKeys`).
 
-`control/NToNMultiSelect/src/view.ts`, `queueKey`, `clearPendingKeys` and `applyPendingKeys` (about lines 1567–1624):
+`control/NToNMultiSelect/src/view.ts`, `queueKey`, `clearPendingKeys` and `applyPendingKeys` (about lines 1702–1759):
 
 ```ts
 /**
@@ -7899,7 +8033,7 @@ on ×:
 | ↓ | Opens the list with the first row highlighted; the search box takes the focus. |
 | Typing | Does nothing; the highlight stays. Shortcuts such as Ctrl+S still reach the page. |
 
-`control/NToNMultiSelect/src/view.ts`, `removeWithX` (about lines 1426–1446):
+`control/NToNMultiSelect/src/view.ts`, `removeWithX` (about lines 1561–1581):
 
 ```ts
 private removeWithX(item: Item): void {
@@ -7939,7 +8073,7 @@ and calls `view.render` before `toggle` returns. The code after it can therefore
 (`div.ntnms-option-text`), with `id` `<uid>-opt-<index>` (`uid`, 6.6) and `data-index`. When a "load more" only adds
 rows at the end, the existing rows and the scroll position are kept and only the new rows are created. Each time the
 list opens, `openMenu` scrolls it back to its beginning, as the native list does, wherever it was scrolled to before it
-closed.
+closed; after a message closed it, it opens on the row the keys were on (6.4.1).
 
 **Rows with columns under each option.** While `ViewState.withDetails` is set, a row whose item has `details` gets a
 second line, `div.ntnms-option-details`, and the class `has-details` (the code is in 5.13). The menu gets
@@ -7962,7 +8096,7 @@ A row that is not selected but holds a place toward the limit (its removal is on
 undid is still on its way, or an add of it has an unknown outcome; `ViewState.held`, 4.3) is not blocked at the limit:
 picking it again takes no new place. `drawRow` and `toggle` both ask `holdsPlace`.
 
-`control/NToNMultiSelect/src/view.ts`, `drawRow` and `holdsPlace` (about lines 856–870 and 1860–1863):
+`control/NToNMultiSelect/src/view.ts`, `drawRow` and `holdsPlace` (about lines 897–911 and 2060–2063):
 
 ```ts
 private drawRow(state: ViewState, row: HTMLLIElement, id: string, index: number): void {
@@ -7991,7 +8125,7 @@ function holdsPlace(state: ViewState, id: string): boolean {
 arrow key would be slow. `refreshRows` remembers what it drew (`drawnRows`) and redraws only the rows whose state
 changed.
 
-`control/NToNMultiSelect/src/view.ts`, `refreshRows` (about lines 829–836):
+`control/NToNMultiSelect/src/view.ts`, `refreshRows` (about lines 870–877):
 
 ```ts
 // Otherwise only the rows that were picked or removed, started or finished saving, lost their lighter
@@ -8015,7 +8149,11 @@ While the list is closed, `refreshRows` does nothing at all; `openMenu` brings t
   on it) calls `toggleAll`: if every listed row is selected it removes them all, otherwise it selects them all.
 * The note (`ntnms-note`) shows the *Maximum selections* hint.
 * The status line shows "Loading…" (no rows yet), "No entries found", or an error.
-* *+ New* (`createButton`) shows when `state.createLabel` is set. It is the last keyboard position.
+* *+ New* (`createButton`) shows when `state.createLabel` is set. It is the last keyboard position. A text too long for
+  the list ends with an ellipsis, and the tooltip shows it whole.
+* The texts a click lands on (the check and the count of *Select all*, *+ New*, "+N", and the count in the Lookup design)
+  are written only when they change (`setText`): the list is drawn again after every saved change, and Safari reports no
+  click when the text that was pressed was replaced before the release.
 * **A highlight whose row goes away is cleared**, never moved onto a record: when *Select all* stops showing while it
   has the highlight (the limit was reached, a filter changed), or *+ New* goes while it has it (`renderMenu`, and
   `rebuildRows` when the rows change too), `current` becomes `null` and `aria-activedescendant` is removed. Enter then
@@ -8023,7 +8161,7 @@ While the list is closed, `refreshRows` does nothing at all; `openMenu` brings t
 
 **Load more.** A scroll listener asks for the next page when the user is within 70 px of the end.
 
-`control/NToNMultiSelect/src/view.ts`, `wireEvents` (about lines 1199–1205):
+`control/NToNMultiSelect/src/view.ts`, `wireEvents` (about lines 1242–1248):
 
 ```ts
 this.list.addEventListener("scroll", () => {
@@ -8051,8 +8189,8 @@ focus while the user clicks rows.
 
 | Element | Role and attributes |
 | --- | --- |
-| Search box | `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls` (the list), `aria-label` (the field label), `aria-activedescendant` (the highlighted row), `aria-describedby` (summary, error, hint), `aria-required` "true" while the host column is required, `aria-invalid` when an error shows |
-| Floating list | `role="listbox"`, `aria-multiselectable="true"`, `aria-label` (the field label) |
+| Search box | `role="combobox"`, `aria-autocomplete="list"`, `aria-expanded`, `aria-controls` (the list), `aria-label` (the field's label, with the column's description when it has one), `aria-activedescendant` (the highlighted row), `aria-describedby` (summary, error, hint), `aria-required` "true" while the host column is required, `aria-invalid` when an error shows |
+| Floating list | `role="listbox"`, `aria-multiselectable="true"`, `aria-label` (as the search box) |
 | Rows, *Select all*, *+ New* | `role="option"` with `aria-selected`; rows also `aria-disabled` when blocked by the limit |
 | The `ul` of rows | `role="group"` |
 | Values | `ul` with `role="list"` and `aria-label` "Selected values for *Label*"; each chip has `aria-label` (the name) |
@@ -8087,7 +8225,7 @@ numbered them `ntnms1`, `ntnms2`... per bundle; the dash keeps clear of those to
 
 Announcements made in one go are read together.
 
-`control/NToNMultiSelect/src/view.ts`, `announce` (about lines 1781–1797):
+`control/NToNMultiSelect/src/view.ts`, `announce` (about lines 1929–1945):
 
 ```ts
 private announce(message: string): void {
@@ -8125,7 +8263,7 @@ time (the form scrolls, a subgrid above it refreshes, a notification appears, th
    It opens above only when it does not fit below and there is more room above. The side is kept while the list is
    open, so it never jumps when rows arrive or are filtered.
 
-   `control/NToNMultiSelect/src/view.ts`, `openMenu` (about lines 1708–1713):
+   `control/NToNMultiSelect/src/view.ts`, `openMenu` (about lines 1862–1867):
 
    ```ts
    // Pick the side once, using the tallest the list can get, so it doesn't jump when rows arrive or are filtered.
@@ -8149,7 +8287,13 @@ time (the form scrolls, a subgrid above it refreshes, a notification appears, th
    viewport, which is smaller while the keyboard is open (`visibleArea`).
 5. **Close on a click outside**: while open, a capturing `mousedown` and `pointerdown` listener on the document closes
    the list when the press is outside the field and the list.
-6. **Right to left**: the list gets `dir="rtl"` when the form is written right to left.
+6. **Close for a new message**: a message under the field that didn't show yet as the list opened (`seenError`; a change
+   that failed, say) closes the list, which would cover it. The text typed and the focus stay, and the keys go on from the
+   row they were on (6.4.1). For 400 ms, something unseen takes the clicks where the list was (`coverPlace`), so that a
+   click meant for a row doesn't land on whatever the form has behind it. The further failures of one batch (*Select all*
+   can have many) close the list once, at the batch's end, and a message that comes while keys wait for the rows
+   (`pendingKeys`) closes it after them.
+7. **Right to left**: the list gets `dir="rtl"` when the form is written right to left.
 
 ### 6.8 Touch handling
 
@@ -8158,7 +8302,7 @@ On a touch screen there is no hover. A tap on the idle field produces, in order:
 link or "+N" is now under the finger. The user never saw those, so acting on them would be a surprise. The view
 remembers whether the chips were already showing when the press started.
 
-`control/NToNMultiSelect/src/view.ts`, `wireEvents` (about lines 1018–1023):
+`control/NToNMultiSelect/src/view.ts`, `wireEvents` (about lines 1059–1064):
 
 ```ts
 // Every press starts with pointerdown. For a tap, that is before the emulated mouseenter switches to the chips.
@@ -8295,7 +8439,7 @@ still a `position: fixed` layer.
 The look of the box comes from classes on `div.nlk-box`, set in `layout` and where the list opens and closes, and from
 the CSS pseudo-classes `:hover` and `:focus-within`.
 
-`control/NToNMultiSelect/src/lookupView.ts`, `searchRowShows` and `layout` (about lines 368–404):
+`control/NToNMultiSelect/src/lookupView.ts`, `searchRowShows` and `layout` (about lines 387–423):
 
 ```ts
 /** Whether the field shows its search row in `s`: when it can be edited, unless it is full without checkboxes. */
@@ -8346,7 +8490,7 @@ private layout(s: ViewState): void {
 | List open | `nlk-active` | The list under the field, or above it (6.10.8) | `buildPop`, `close` |
 | Expanded | `nlk-all` | Every value, up to 284 px high with a scroll bar; Collapse at the end | "+N"; always with *+N* = *Off* |
 | Search row hidden | `nlk-on-hover` or `nlk-on-click` | With values, the search row takes no room until the field is under the mouse (*On hover*) or has the focus (6.10.4) | `layout` |
-| Press held outside | `nlk-hold` | The search row stays until the click is over (6.10.4) | `holdSearchRow` |
+| Press held outside, or the window without the focus | `nlk-hold` | The search row stays until the click, or until the user is back (6.10.4) | `holdSearchRow` |
 | Full | none | *Maximum selections* reached with *Checkboxes* = *Off*: the chips only, no search row | `layout` |
 | Read-only | `nlk-readonly` | Chips without ×, no search row, no blue line; an empty grey box without values (6.10.12) | `layout` |
 
@@ -8370,17 +8514,19 @@ A chip is kept, by record id, while its text, its link, the read-only state and 
 
 **Opening a record.** With *Open selected records*, a click on a name opens its record in a new tab (`openInNewTab`:
 `window.open` with the address from `recordUrl`, 6.3), and so do a middle click and a click with Ctrl, Shift, Cmd or
-Alt. The name is not an `<a href>`, as in the native lookup, so the browser's status bar shows no address. With *Yes,
-in a dialog*, a plain click goes to the controller instead (`onOpenRecord`), which opens the record in a dialog (6.3).
-Where links can't be followed (`interceptLinks`), every click goes to the controller. Enter on a chip opens the record
-too (6.10.5). The chip's tooltip and accessible name are its text, not "Open ... in a new tab" as on the Classic links.
+Alt. The press of a middle click on such a name is cancelled (a `mousedown` listener on the chips): Chrome and Edge on
+Windows would otherwise start scrolling with the mouse, and report no middle click. The name is not an `<a href>`, as in
+the native lookup, so the browser's status bar shows no address. With *Yes, in a dialog*, a plain click goes to the
+controller instead (`onOpenRecord`), which opens the record in a dialog (6.3). Where links can't be followed
+(`interceptLinks`), every click goes to the controller. Enter on a chip opens the record too (6.10.5). The chip's
+tooltip and accessible name are its text, not "Open ... in a new tab" as on the Classic links.
 
 **How the chips fit.** The chips are a wrapping flex row (`ul.nlk-chips`). Collapsed, with *+N* = *On* (the default),
 the row is one line high (`max-height:32px`, `overflow:hidden`), and at most 50 chips are built
 (`MAX_COLLAPSED_CHIPS`): the others are built when the field expands. After a render that changed the chips or the
 line (`fitDue`), `fit` runs at the next animation frame and measures them:
 
-`control/NToNMultiSelect/src/lookupView.ts`, `fit` (about lines 549–612):
+`control/NToNMultiSelect/src/lookupView.ts`, `fit` (about lines 568–631):
 
 ```ts
 /**
@@ -8459,6 +8605,9 @@ private fit(): void {
   folding, a resize), the chips keep their scroll position: measured without the button, they can take fewer lines for
   that moment in a narrow field, and the browser then drops the position, so `fit` puts it back when there was one
   (a read and a write, only in an expanded field that is scrolled).
+* What "+N" and Collapse hold (the count, the chevron) takes no press of its own (`pointer-events:none`). The press
+  brings the focus into the field, which can show the search row (*On click*) and make `fit` replace the count before the
+  release; the press and the release would then be on two different elements, and the browser would report no click.
 * "+N" keeps the focus on itself, now Collapse, where the Classic "+N" moves it to the values (6.3); Collapse goes back
   to one line and puts the focus in the search box (on the first chip when there is no search box).
 * A field that is emptied, or that shows another record, starts collapsed again.
@@ -8494,17 +8643,21 @@ may hide, and the CSS then sets its height to 0 while the box is neither `:hover
   `wire`): the prompt, or every record with *Open list on click* (6.10.6). While the list is open, a press with any
   button on a part of the box that takes no focus (beside the chips, a chip's icon, the edge of the search row) is
   cancelled, so the focus stays where it was and the keyboard still drives the list. Only the primary (left) button
-  opens the list, in the search box as beside the chips: a right press (to paste, say) or a middle press doesn't.
+  opens the list, in the search box as beside the chips: a right press (to paste, say) or a middle press doesn't. Nor
+  does a press on the scroll bar of the chips (`onScrollBar`).
 * **The hold.** A press outside the field moves the focus at once, so the search row would hide, and everything under
   the field move up under the pointer, before the click lands somewhere else. `holdSearchRow` keeps the row while such
   a press is held: it sets `nlk-hold` on a `pointerdown` outside the field and its list (while the field has the focus
-  or its list is open), and removes it right after the `click`, or 600 ms after the release at the latest, for a touch,
-  whose click comes after it. A press still held keeps it however long it lasts, and only its own release or cancel
+  or its list is open), and removes it as the `click` comes: before what was clicked hears of it where a list may open
+  there, which then finds its place, and after it elsewhere (`mayOpenList`, 6.3). Without a click, it goes 50 ms after a
+  mouse's release (the middle button has none), and 600 ms after a touch's, whose click comes later. A press still held
+  keeps it however long it lasts, and only its own release or cancel
   ends it: another pointer lifted or cancelled meanwhile (a touch elsewhere on a touchscreen) doesn't. A release the
   page never sees (a context menu on macOS takes it, or another window comes to the front during the press) ends it at
   the next move of that pointer (the same `pointerId`) over the page with no button pressed (`event.buttons` 0), or
   when the window loses the focus. Once the page has seen the release, that move no longer counts: the click, or the
-  600 ms, ends it.
+  time after the release, ends it. The row also stays while the window is without the focus that the field has in it
+  (alt-tab): the press that brings the user back may be on something below the field.
 
 **"---" and the placeholder.** `idle` writes "---" in the search box of an empty field at rest (the class `nlk-dash`
 greys it), as the native lookup does, and shows the placeholder once the field is under the mouse, has the focus or
@@ -8519,7 +8672,9 @@ search row blank at rest: there "---" would mean no value.
 
 * *With the search row* (default): the magnifier at the end of the search row (`button.nlk-search`) shows and hides
   with it. A click on it, or Enter or Space, puts the focus in the search box and lists the records that match the text
-  typed, or every record when nothing is typed (`searchClick`).
+  typed, or every record when nothing is typed (`searchClick`). While the list is closed, its press leaves the focus
+  where it is (`mousedown` cancelled), and the click sends it to the search box: Safari gives a pressed button no focus,
+  so a search row that shows only while the field has the focus (*On click*) would go before the click.
 * *Always, in the bottom corner*: a second magnifier (`button.nlk-corner`) stays at the end of the last line of chips
   while the search row is hidden. When the row opens, the row's own magnifier takes over, and the corner one keeps its
   place, unseen (`visibility:hidden`), so the chips don't move. It takes no place where the search row always shows or
@@ -8540,12 +8695,19 @@ text (`isComposing`, or `keyCode` 229) are left to it.
 
 | Key | List closed | List open |
 | --- | --- | --- |
-| Enter | In the empty box, lists every record (a field scrolled out of sight is brought into view first: `browseInView`); with text left in the box, nothing | Picks the first record listed (with *Checkboxes* = *On*: ticks it, and never unticks it); in the prompt, lists every record. Held down: once |
+| Enter | In the empty box, lists every record (a field scrolled out of sight is brought into view first: `browseInView`); with text left in the box, nothing | Picks the first record listed (with *Checkboxes* = *On*: ticks it, and never unticks it); in the prompt, lists every record; when the records could not be loaded, tries again. Held down: once |
 | ↓ | Nothing | The first row takes the focus (*Select all* with *Checkboxes* = *On*); with no rows (the prompt, "Loading…", "No records found", a message), the focus stays in the search box, and Tab reaches New and More... |
 | Escape | Nothing: the key goes on to the form | Closes the list; the text typed stays |
 | Typing | Opens the list with the records that match | Filters; clearing the text goes back to the prompt |
 | Tab | Moves to the magnifier | Moves to the magnifier; the list stays open |
 | Shift+Tab | Moves to "+N" or to the first chip, when the field has values | The same; without values, round to the list's last stop; the list stays open |
+
+**After a message closed the list** under the keyboard (6.10.8, item 8), the row it was on is remembered (`resumeRow`).
+Enter, or Space, in the search box then opens the list on that row again (`rowLike`: the same record, or the row now in
+its place), with the text typed still in the box, and without picking it: from the top, the same keys as before would
+reach *Select all*. After a text, the space is typed as well, since more of the text may follow. The first Escape only forgets the row, so that an Escape meant for the list doesn't close a dialog
+around the form; for a second (`justClosed`), the same goes when the keyboard was on no row. Opening the list another way
+and leaving the field forget the row too.
 
 On the magnifier, Enter and Space act as its click (which searches the text typed), ↓ and Escape as in the search
 box, and Tab, with the list open, goes on into the list (its row, New, More...) or round to the field's first stop; the
@@ -8557,8 +8719,9 @@ than giving way to "Type to search or press Enter to browse".
 
 **Text left in the search box.** As in the native lookup, text typed stays in the box when the list closes,
 with Escape, by itself (6.10.8), or as the focus leaves the field by the keyboard; at
-rest, the box shows it instead of "---". While it is there, Enter, ↓ and a click in the box don't search it again;
-typing and the magnifier do. A press outside the field, the list open or closed, drops it (`watchText`: a capturing
+rest, the box shows it instead of "---". While it is there, Enter, ↓ and a click in the box don't search it again
+(Enter does after a message closed the list, see above); typing and the magnifier do. A press outside the field, the
+list open or closed, drops it (`watchText`: a capturing
 `pointerdown` listener on the document while the box holds text), and so does a click into a frame on the form (a web
 resource), which the page only sees as its window losing the focus while keeping it; the keyboard moving into a frame
 (Tab) keeps it, as any keyboard exit does (`tabbing`, set by a Tab and cleared by a timer). A pick, New and the search
@@ -8655,7 +8818,9 @@ and the list closes.
   click elsewhere could otherwise come first and the list open after them.
 * **The records** (`openAs("list")`): Enter in the empty search box, the magnifier, or typing, which lists the records
   that match (clearing the text goes back to the prompt). With *Open list on click* = Yes, a click in the box lists
-  every record at once (`start`).
+  every record at once (`start`). When the records could not be loaded (`optionsStatus` "error"), Enter or the magnifier
+  tries again without closing the list (`onSearch`): only the search that failed, or, when the first page never loaded,
+  that page.
 
 `paintPop` draws the list from the state: a message, or the heading and the rows; then the strip at the bottom.
 
@@ -8665,21 +8830,25 @@ and the list closes.
 | --- | --- |
 | (empty) | The related table's plural name (`ViewState.tablePlural`, 6.10.10); the field's label until it is known, or if it can't be read |
 | `label` | The label of the field on the form, which the app gives in the user's language |
+| `label and tooltip` | That label and the column's description, as the app joins them ("Project skills - The skills the project needs"); the label alone when the column has no description. Three lines at most (`nlk-head-clip`), so that a long description leaves room for the records; the heading's tooltip has all of it |
 | `blank` | The bar, without text |
 | `none` | No bar; the records start 4 px from the top |
 | Any other text | That text |
 
-`readDesign` recognizes `label`, `blank` and `none` in any case. With *Checkboxes* = *On*, the bar also shows the number
-selected on its right (6.10.7), except with `none`.
+`readDesign` recognizes `label`, `label and tooltip`, `blank` and `none` in any case. With *Checkboxes* = *On*, the bar
+also shows the number selected on its right (6.10.7), except with `none`.
 
-`control/NToNMultiSelect/src/lookupView.ts`, `paintPop` (about lines 995–1026):
+`control/NToNMultiSelect/src/lookupView.ts`, `paintPop` (about lines 1018–1052):
 
 ```ts
 this.head.hidden = !listed || !!this.settings.hideHeader;
 this.results?.setAttribute("aria-label", lt.resultsFor(s.label));
 if (listed && this.headText && this.headNote) {
     const settings = this.settings;
-    this.headText.textContent = settings.blankHeader ? "" : settings.labelHeader ? s.label : settings.headerText || s.tablePlural || s.label;
+    const label = settings.tooltipHeader ? s.label : (s.formLabel ?? s.label);
+    this.headText.textContent = settings.blankHeader ? "" : settings.labelHeader ? label : settings.headerText || s.tablePlural || label;
+    // Three lines at most (see nlk-head-clip): the tooltip has all of it.
+    if (settings.tooltipHeader) this.headText.title = label;
     if (this.settings.checkboxes) {
         const count = s.selected.length;
         const max = s.maxSelections ?? 0;
@@ -8750,7 +8919,7 @@ search row goes; a pick that the limit refuses is not made, and screen readers h
 | --- | --- |
 | "Type to search or press Enter to browse" | The prompt |
 | "Loading…" | The records are on their way, or the list loads pages by itself (below) |
-| The error, for example "Couldn't load records. ..." | The records could not be loaded |
+| The error, for example "Couldn't load records. ..." | The records could not be loaded; Enter in the search box or the magnifier tries again |
 | "No records found." | No record matches; "No records found. Create a new record." with New in the strip |
 | "Too many records match. Type more characters to narrow the search." | Without checkboxes, ten pages in a row held only records already selected (below) |
 | The error of the next page | The next page failed while no row shows; More... tries again. While rows show, the same text ends the list instead, hidden from screen readers, and the status region says it (6.10.9) |
@@ -8781,7 +8950,7 @@ While a page loads, a "Loading…" row is at the end of the list; a page that fa
 itself stops after `AUTO_LOAD_LIMIT` (10) pages in a row that added no row to show: then More... shows, and, when no row
 shows, "Too many records match. ...". More... loads the next page and lets the list go on by itself again.
 
-`control/NToNMultiSelect/src/lookupView.ts`, `autoLoad` (about lines 1051–1064):
+`control/NToNMultiSelect/src/lookupView.ts`, `autoLoad` (about lines 1077–1090):
 
 ```ts
 private autoLoad(): void {
@@ -8808,10 +8977,12 @@ design.
 opening shows them again, and builds them anew only if the records, the search text or the icon changed meanwhile. The
 "Loading…" row at the end is not kept, nor are rows of which one had its details opened (built anew, they start with
 their details closed). The list is placed before its rows show (`buildPop` calls `place`), so they are laid out once,
-and each opening starts at the top of the list, as the native list does.
+and each opening starts at the top of the list, as the native list does, unless a message closed it (6.10.5).
 
 **The mouse in the list.** A `mousedown` in the list is cancelled, so the focus stays where it is, except on its
-buttons and, without checkboxes, on a row, which takes the focus before it is picked.
+buttons and, without checkboxes, on a row, which takes the focus before it is picked. The mouse wheel over the list
+never scrolls the form behind it (`overscroll-behavior:contain` on `.nlk-pop`), also over a list too short to scroll:
+the field could go out of sight, which closes the list (6.10.8).
 
 #### 6.10.7 Checkboxes, Select all and the number selected
 
@@ -8844,7 +9015,7 @@ Without checkboxes there is no *Select all*, whatever *Show Select all* says: ea
 The list (`div.nlk-pop`) is `position: fixed`, in the top layer where the browser has it (6.10.1). `place` puts it next
 to the field, when the list opens, each time it is drawn, and whenever the field or the window moves:
 
-`control/NToNMultiSelect/src/lookupView.ts`, `place` (about lines 1320–1352):
+`control/NToNMultiSelect/src/lookupView.ts`, `place` (about lines 1351–1383):
 
 ```ts
 const view = this.visibleArea();
@@ -8917,10 +9088,13 @@ style.maxHeight = `${Math.max(0, room(down))}px`;
 7. **The window losing the focus** (alt-tab, or a click into a web resource's frame on the form, which the page never
    sees as a press) closes the list (`trackLayer`'s `blur` listener, `windowBlurred`). After alt-tab the text typed
    stays, and a focus that was in the list goes to the search box, without scrolling, so the user comes back to it
-   there; a click into a frame leaves the focus there, and the text goes, as with any press outside.
+   there, with the search row still showing (6.10.4); a click into a frame leaves the focus there, and the text goes, as
+   with any press outside.
 8. **A new message under the field** (for example a tick whose link failed while the list is open) closes the list, so
    the message shows; the text typed stays, and the focus, if it was in the list, goes back to the search box
-   (`render`). A message drawn again while it still shows does not close it again.
+   (`render`), from where Enter opens the list at the same row again (6.10.5). For 400 ms, something unseen takes the
+   clicks where the list was (`coverPlace`, as in the Classic design, 6.7). A message drawn again while it still shows
+   does not close it again.
 
 #### 6.10.9 Accessibility
 
@@ -8929,10 +9103,10 @@ style.maxHeight = `${Math.max(0, room(down))}px`;
 
 | Element | Role and attributes |
 | --- | --- |
-| Search box | `role="combobox"`, `aria-haspopup="tree"`, `aria-expanded`, `aria-autocomplete="list"`, `aria-controls` (the tree, while the list is open), `aria-label` "*Label*, Multiple Selection Lookup", `aria-describedby` (the field's description, the message, the hint), `aria-invalid` when an error shows, `aria-required` "true" while the host column is required (as the form's asterisk shows it: `required` in the view state); an empty `title`, so no tooltip |
+| Search box | `role="combobox"`, `aria-haspopup="tree"`, `aria-expanded`, `aria-autocomplete="list"`, `aria-controls` (the tree, while the list is open), `aria-label` "*Label*, Multiple Selection Lookup" (*Label*, here and below: the field's label, with the column's description when it has one), `aria-describedby` (the field's description, the message, the hint), `aria-invalid` when an error shows, `aria-required` "true" while the host column is required (as the form's asterisk shows it: `required` in the view state); an empty `title`, so no tooltip |
 | Magnifier | `title` "Search", `aria-label` "Search records for *Label*, Lookup field", `aria-haspopup="tree"`, `aria-expanded`, `aria-controls` |
 | Corner magnifier | `tabindex="-1"`, `aria-hidden="true"` (for the mouse only) |
-| Values | `ul` with `role="list"` and `aria-label` "Selected values for *Label*" |
+| Values | `ul` with `role="list"` and `aria-label` "Selected values for *Label*"; `title`: the field's label alone, which shows beside the chips' names |
 | A chip's name | `title`: the chip's text; `aria-label`: the same, with ", Readonly" on a read-only field; `aria-describedby` the field's description, and the message under the field while one shows; `role="link"`, with `aria-disabled="true"` without *Open selected records*; `tabindex="0"` on the first chip only |
 | × buttons | `aria-label` "Delete *Name*", no tooltip, not a tab stop; a 24 × 24 px target (a `::before` that reaches 2 px toward the name, nothing drawn) |
 | "+N" / Collapse | `aria-label` "Expand selected records +N" / "Collapse selected records", `aria-haspopup="tree"` |
@@ -9042,7 +9216,7 @@ With *Table icons* = *Hide*, the chips and the rows have no icon: the rows get `
   leaves them all out, with a warning in the browser console (12.1). The chips then show the names alone.
 * **The text.** `chipText` puts the values (`Item.chipParts`) after the name, with a separator, or in brackets:
 
-  `control/NToNMultiSelect/src/lookupView.ts`, `chipText` (about lines 423–434):
+  `control/NToNMultiSelect/src/lookupView.ts`, `chipText` (about lines 495–506):
 
   ```ts
   /**
@@ -9127,9 +9301,9 @@ Behaviour copied from the native lookup:
 * The strip at the bottom of the list stays, empty, without New.
 * The chips' names are `div` elements with `role="link"`, not `<a href>`: the browser's status bar shows no address.
   The search box, the × and New have no tooltip.
-* The keyboard moves the focus into the list, and the list opens at its top each time. Tab and Shift+Tab stay in the
-  field and its list while it is open; Escape closes it. ↓ without rows stays in the search box. A character typed on a
-  row goes to the search box, at the end of its text, AltGr characters too.
+* The keyboard moves the focus into the list, and the list opens at its top each time, except after a message closed it
+  (6.10.5). Tab and Shift+Tab stay in the field and its list while it is open; Escape closes it. ↓ without rows stays in
+  the search box. A character typed on a row goes to the search box, at the end of its text, AltGr characters too.
 * Text typed stays in the search box when the list closes; Enter, ↓ and a click don't search it again, and a press
   outside the field drops it.
 * The list opens below while the field's top is in the upper half of the window, above in the lower half, keeps its
@@ -9265,7 +9439,7 @@ guarded the same way.
 `VERSION = "__VERSION__"` is a placeholder. `scripts/build.mjs` replaces it with the control version from the manifest
 and writes the result into the solution as the web resource (step 1 in 9.2 shows the code).
 
-The version ends up in the bundle address (`?v=1.2.1`). When the version changes, the address changes, so browsers
+The version ends up in the bundle address (`?v=1.2.2`). When the version changes, the address changes, so browsers
 download the new bundle instead of using a cached old one. The build also checks that the packaged copy contains the
 handler name and the current version. **Edit `formloader/formloader.js`, never the copy under `solution/src/WebResources`**:
 the build overwrites it.
@@ -9339,7 +9513,7 @@ sequenceDiagram
     else the platform is downloading the bundle
         L->>W: wait up to 10 s, then download a copy
     else
-        L->>S: script cc_KV.NToNMultiSelect/bundle.js?v=1.2.1
+        L->>S: script cc_KV.NToNMultiSelect/bundle.js?v=1.2.2
         S-->>W: the bundle runs and registers KV.NToNMultiSelect
     end
     P->>L: OnLoad: onLoad(executionContext, names)
@@ -9441,27 +9615,29 @@ exactly one step of each (9.3).
 | --- | --- | --- | --- | --- | --- |
 | N:N Multi-Select names copy: Delete 1 of 2 (find linked records) for `<table>` | Delete | PreValidation (10) | Synchronous | The linked table | None |
 | N:N Multi-Select names copy: Delete 2 of 2 (update their names) for `<table>` | Delete | PostOperation (40) | Synchronous | The linked table | None |
-| N:N Multi-Select names copy: Update (follow renames) for `<table>` | Update | PreOperation (20) | Synchronous | The linked table | The table's primary name column |
-| The same Update step, for `contact`, `systemuser` and `lead` | Update | PostOperation (40) | Synchronous | The linked table | `firstname`, `middlename`, `lastname` |
+| N:N Multi-Select names copy: Update (follow renames) for `<table>` | Update | PostOperation (40) | Synchronous | The linked table | The table's primary name column; for `contact`, `systemuser` and `lead`: `firstname`, `middlename`, `lastname` |
 
 For example *N:N Multi-Select names copy: Update (follow renames) for new_skill*. Each has a fixed id computed from the
 table and the step (8.17.6), server deployment, and the execution order (rank) 1 for the Delete steps, 1000 for the
-Update step, so that it runs after the table's own PreOperation steps of the update (8.11). Create keeps a higher
-order set on a step, and raises a lower one (8.17.7). Only the Update step of `contact`, `systemuser` and `lead` has
+Update step (8.11). Create keeps a higher order set on a step, and raises a lower one (8.17.7). Only the Update step has
 an image: the **name image**, a pre-image (a copy of chosen columns of the record as it was before the update, which
-Dataverse passes to the step) of the table's primary name column, named and aliased `NToNMultiSelectName`. The other
-steps have no images. Their descriptions are in the page (`KINDS`, 8.17.7); the Update step's reads "Before an update
-of this table that sets its name, compares the saved name with the new one; when it changes, writes the new name into
-the names columns of the records linked to it.", and for `contact`, `systemuser` and `lead` "After an update of this
-table that sets a column its name is made from, compares the name before it (the step's image) with the saved one;
-when it changed, writes the new name into the names columns of the records linked to it."
+Dataverse passes to the step) of the table's primary name column, named and aliased `NToNMultiSelectName`. The
+descriptions are in the page (`KINDS`, 8.17.7); the Update step's reads "After an update of this table that sets its
+name, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the
+names columns of the records linked to it.", and for `contact`, `systemuser` and `lead` "After an update of this table
+that sets a column its name is made from, ...".
 
-**Why the Update step of contacts, users and leads runs after the update.** Dataverse makes the name of `contact`,
-`systemuser` (user) and `lead`, `fullname`, from `firstname`, `middlename` and `lastname`, and no update can set it. A
-step filtered on `fullname` would never run, and before the update is saved the new name does not exist yet. So their
-step runs after the update, only for updates that set one of those three columns, and the name image gives it the
-name the record had before (8.11). A linked table whose name no update can set and that is none of these three gets
-no Update step: no step can follow its renames (8.17.7).
+**Why the Update step runs after the update.** One request can rename several records (`UpdateMultiple` and
+`UpsertMultiple`, which imports and integrations use). Dataverse runs the PreOperation steps of all of them before it
+saves the first, so a step there writes the host columns while the other new names aren't saved yet, and can leave
+their old names. After the update, every new name is saved, and the name image gives the step the name each record had
+before (8.11). Until 1.2.1, the steps page made the Update step of most tables in PreOperation, without an image; the
+plug-in still runs such a step, and **Create** changes it into the one above (8.17.5).
+
+**Contacts, users and leads.** Dataverse makes the name of `contact`, `systemuser` (user) and `lead`, `fullname`, from
+`firstname`, `middlename` and `lastname`, and no update can set it. A step filtered on `fullname` would never run, so
+their Update step runs for updates that set one of those three columns. A linked table whose name no update can set and
+that is none of these three gets no Update step: no step can follow its renames (8.17.7).
 
 **Why the link steps have no primary table, and the others one.** The Associate and Disassociate messages cannot be
 registered for one table, so a step on them runs for every N:N link in the environment, including system
@@ -10043,7 +10219,7 @@ column's logical name. The controller only passes a tag while the field copies t
 on, and the host column is neither the table's primary name column nor, for `contact`, `systemuser` and `lead`, a column
 the name is made from, 5.4.1) and the host column is known.
 
-`control/NToNMultiSelect/index.ts`, `linkTag` (about lines 1863–1866):
+`control/NToNMultiSelect/index.ts`, `linkTag` (about lines 1917–1920):
 
 ```ts
 private linkTag(rel: RelationshipInfo, recordId: string): string | undefined {
@@ -10235,10 +10411,9 @@ private static void Rebuild(IOrganizationService service, ITracingService tracin
    every link committed before this transaction got the lock. `Changes(..., false)` keeps only the columns whose text
    differs, and a second update writes them. Because the first update is always sent, this transaction always holds
    the lock, so of two parallel transactions the second one always sees the first one's change.
-5. **`rename`** is only given by the Update step before the update (PreOperation, 8.11): a linked record renamed in
-   this transaction, whose new name is not saved yet. Both reads of the links get it. The Update step after the update
-   (PostOperation, for `contact`, `systemuser` and `lead`) gives none: the new name is saved already, and the reads
-   find it.
+5. **`rename`** is only given by an Update step before the update (PreOperation, made before 1.2.2, 8.11): a linked
+   record renamed in this transaction, whose new name is not saved yet. Both reads of the links get it. The Update step
+   after the update gives none: the new name is saved already, and the reads find it.
 
 `plugin/NamesCopy/NamesCopyPlugin.cs`, `ReadLinks` (about lines 1226–1252):
 
@@ -10495,42 +10670,37 @@ columns of the records it was linked to, until their links next change. See 8.16
 Renaming a linked record (for example a skill) changes none of its links: Dataverse sends no Associate, Disassociate
 or Delete, and the host records linked to it would keep its old name. The Update step rewrites them with the new name.
 The steps page creates it in the environment for each linked table, with that table as primary table, its primary
-name column as filtering attribute and the execution order 1000 (below, 8.17); no package contains it. For `contact`,
-`systemuser` and `lead`, whose name Dataverse makes from other columns, the step runs after the update instead, with an
-image of the name before it (below). The diagram shows the usual step, before the update.
+name column as filtering attribute (for `contact`, `systemuser` and `lead`, the columns their name is made from), the
+execution order 1000 and an image of the name before the update (below, 8.17); no package contains it.
 
 ```mermaid
 sequenceDiagram
     participant C as Caller
     participant DV as Dataverse
-    participant U as Update step PreOperation
+    participant U as Update step PostOperation
     C->>DV: Update record X
-    DV->>U: Before the update is saved, inside the transaction
+    DV->>DV: Save the update of X
+    DV->>U: After the update is saved, inside the transaction,<br/>with the name before it in the name image
     U->>U: ReadRoutes, are names of X's table copied anywhere
-    U->>U: Copy plans whose name column the update sets
-    alt Another table, or the name is not set
+    U->>U: Copy plans of X's table
+    alt No form copies names of the table
         U-->>DV: Return, from the cached settings
-    else The update sets the name
+    else A form copies them
         U->>DV: ReadOther, the saved name of X
         alt Same name as the copies show it
             U-->>DV: Return, nothing written
-        else The name changes
+        else The name changed
             alt The operation's time is already up
                 U-->>DV: Return, traced, no linked record read
             else Time left, or none started yet
                 U->>DV: ReadHosts, host records linked to X, up to 5000
                 U->>U: Start or find the 30 second deadline
                 loop Each host record, by table then id, until the deadline
-                    alt The host record is X itself
-                        U->>U: CopyIntoTarget, the copy goes<br/>into the update of X
-                    else Another host record
-                        U->>DV: Rebuild with the new name<br/>in place of the saved one
-                    end
+                    U->>DV: Rebuild with the saved names
                 end
             end
         end
     end
-    DV->>DV: Save the update of X
     DV-->>C: Commit, or roll back if the step threw an error
 ```
 
@@ -10539,7 +10709,7 @@ sequenceDiagram
 ```csharp
 private static void ExecuteUpdate(IServiceProvider serviceProvider, IPluginExecutionContext context)
 {
-    // In PostOperation, the name before the update: the step of a table whose name Dataverse makes has it.
+    // In PostOperation, the name before the update. A step in PreOperation needs none.
     Entity before = null;
     if (context.Stage == 40 && context.PreEntityImages != null) context.PreEntityImages.TryGetValue(NameImage, out before);
     if (context.Stage != 20 && before == null) return;
@@ -10549,7 +10719,7 @@ private static void ExecuteUpdate(IServiceProvider serviceProvider, IPluginExecu
     // Updates of every other table end here, without a service call once the forms and routes are read.
     if (!ReadRoutes(context, service).TryGetValue(target.LogicalName, out var routes)) return;
     var tracing = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
-    // In PostOperation no update holds the name: the step's filtering attributes have chosen the updates.
+    // In PostOperation, the step's filtering attributes have chosen the updates (no update holds a composed name).
     var plans = routes.Select(route => CopyPlanOf(context, service, tracing, route.SchemaName, route.Host))
         .Where(plan => plan != null && plan.OtherTable == target.LogicalName && (before != null || target.Contains(plan.OtherName)))
         .ToList();
@@ -10617,58 +10787,54 @@ private static void ExecuteUpdate(IServiceProvider serviceProvider, IPluginExecu
 }
 ```
 
-**Why PreOperation.** Only before the update is saved can the old name still be read from the record. PreOperation
-(stage 20) runs inside the transaction, just before Dataverse writes the update: the saved row still holds the old
-name, and the `Target` holds the new one. The step can therefore tell a rename from an update that sets the name the
-record already has (imports and integrations that send every column do that) or that sets other columns only, and it
-writes nothing for those. After the save, in PostOperation, the old name is gone, unless the step has an image of it
-(below). `ExecuteUpdate` returns at once in any other stage, and in PostOperation without the name image, so keep the
-step **synchronous** and in **PreOperation** (an asynchronous step runs after the operation), apart from the three
-tables below.
-
-**After the update, for contacts, users and leads.** Dataverse makes the name of `contact`, `systemuser` and `lead`
-(`fullname`) from `firstname`, `middlename` and `lastname`, and no update can set it: an update renames such a record
-by setting one of those columns, and Dataverse makes the new name as it saves the update. Before the save the new name
-does not exist yet, and a step filtered on `fullname` would never run. Their Update step therefore runs **after** the
-update (PostOperation, stage 40), still synchronous and inside the transaction, filtered on the three columns, with the
-**name image**: a pre-image of the `Target` with the name column, under the alias `NToNMultiSelectName` (`NameImage`),
-which the steps page makes with the step (8.17.7). There:
+**Why PostOperation.** PostOperation (stage 40) runs right after Dataverse has saved the update, still inside the
+transaction. One request can rename several records (`UpdateMultiple`, `UpsertMultiple`): Dataverse calls the
+PreOperation steps of all of them before it saves the first, and the PostOperation steps once it has saved them all. So
+a host record linked to several of them gets every new name: each rebuild reads the saved names. The saved row no longer
+holds the old name by then, so the step gets it from the **name image**: a pre-image of the `Target` with the name
+column, under the alias `NToNMultiSelectName` (`NameImage`), which the steps page makes with the step (8.17.7):
 
 * the old name comes from the image (`before`), and the new one from the saved record (`ReadOther`). An update that
-  leaves the name as it was writes nothing: for example a new middle name where the name format of the environment
-  leaves the middle name out, or an import that sends the names the record already has. The image leaves out the
-  column when the record had no name: the old name then counts as `(No name)`;
-* every copy plan of the table is kept: no update holds the name, and the step's filtering attributes have already
-  chosen the updates that can change it;
+  leaves the name as it was writes nothing (an import or an integration that sends every column does that). The image
+  leaves out the column when the record had no name: the old name then counts as `(No name)`;
+* every copy plan of the table is kept: the step's filtering attributes have already chosen the updates that can
+  change the name;
 * `rename` stays null: the new name is saved already, so the rebuilds read it like any other name (8.9);
-* a record linked to itself is rebuilt like the others, by an Update of its host columns: its own update is saved
-  already, and a change to its `Target` would not be (`CopyIntoTarget` runs before the update only, below);
-* the 30-second budget, the order of the rebuilds and the messages are the same as before the update.
+* a record linked to itself is rebuilt like the others, by an Update of its host columns (below).
 
 In PostOperation without that image (a step registered by hand without it, or with an image of another alias), the
-step does nothing. `NameParts` lists the three tables and their columns, as the page's `NAME_PARTS` does; the plug-in
-copies no names into those columns (8.7), so that its own writes never run the step.
+step does nothing. Keep it **synchronous**, in **PostOperation** and with its image.
 
-**Why execution order 1000.** The step copies the name that the update holds when the step runs. Other PreOperation
-steps of the same update (the table's own plug-ins, most of them registered with the execution order 1) may still
-change that name. The steps page therefore registers the Update step with the execution order (`rank`) 1000, so that
-it runs after them and copies the name the update saves; the Delete steps keep the order 1 (8.17.7). The step after
-the update gets the same order; it reads the saved name in any case.
+**Contacts, users and leads.** Dataverse makes the name of `contact`, `systemuser` and `lead` (`fullname`) from
+`firstname`, `middlename` and `lastname`, and no update can set it: an update renames such a record by setting one of
+those columns, so their step is filtered on the three. Everything else is the same. Such an update can leave the name
+as it was, for example a new middle name where the name format of the environment leaves the middle name out: nothing is
+written then. `NameParts` lists the three tables and their columns, as the page's `NAME_PARTS` does; the plug-in copies
+no names into those columns (8.7), so that its own writes never run the step.
+
+**A step made before 1.2.2.** Until 1.2.1, the steps page made the Update step of the other tables before the update
+(PreOperation, stage 20), without an image, and such a step goes on working until **Create** changes it (8.17.5). There,
+the saved row still holds the old name and the `Target` the new one (`rename`), which the rebuilds put in place of the
+saved one (below); an update that doesn't set the name column ends at once. It follows renames made one at a time. When
+one request renames several records, the rebuilds for one of them read the names of the others before those are saved: a
+host record linked to several of them can keep old names.
+
+**The execution order 1000.** The step before the update needed it, to run after the table's own PreOperation steps,
+which may still change the name. After the update the name is saved, whatever the order; the page keeps 1000, which
+runs the step after the table's own PostOperation steps. The Delete steps keep the order 1 (8.17.7).
 
 Step by step:
 
 1. **Is the table's name copied anywhere?** The `Target` of an Update is an `Entity` with the columns the update sets.
    `ReadRoutes` (8.7) looks its table up in the routes. Updates of every other table end here, without a service call
    once the forms and routes are cached.
-2. **Does the update set the name?** For each route, `CopyPlanOf` gets the copy plan from the cache. A plan is kept
-   when it copies the names of the target's table (`plan.OtherTable`) and, before the update, the target contains that
-   table's primary name column (`plan.OtherName`). An update of a linked table that does not set the name ends here,
-   from the cached plans, without a service call. (With the filtering attribute that the steps page sets, the table's
-   primary name column, Dataverse does not even call the step for such updates; after the update, the step's filtering
-   attributes, the three columns the name is made from, are the only test.) Every plan kept reads the same column, so
-   before the update the new name is taken once, as the `LinkedName` `rename`.
-3. **Has the name changed?** `ReadOther` reads the saved name with one query: before the update it is the old name,
-   compared with the one in the `Target`; after the update it is the new name, compared with the one in the image.
+2. **Which copies hold the name?** For each route, `CopyPlanOf` gets the copy plan from the cache. A plan is kept
+   when it copies the names of the target's table (`plan.OtherTable`). The step's filtering attributes have already
+   chosen the updates that can change the name: Dataverse does not even call the step for the others. (For a step
+   before the update, the target must also hold that table's primary name column, `plan.OtherName`, and the new name is
+   taken from it once, as the `LinkedName` `rename`.) Every plan kept reads the same column.
+3. **Has the name changed?** `ReadOther` reads the saved name with one query: after the update it is the new name,
+   compared with the one in the image (before the update it is the old name, compared with the one in the `Target`).
    The two names are compared **as the copies show them**: both go through `LinkedName`, which shows a blank or
    missing name as `(No name)`, so a blank name replacing a missing one is no change. When the names are the same, or
    the record is not found, the step returns and writes nothing.
@@ -10682,9 +10848,9 @@ Step by step:
    link of the same records cannot deadlock.
 6. **The deadline.** `Deadline` (8.10) starts the 30-second budget, or finds the one that a delete or rename of the
    same operation already started. A rename starts it only here, after its reads.
-7. **Rewrite each record.** `Rebuild(..., rename)` writes the names of each host record (8.9): before the update with
-   the new name in place of the saved one, after the update with the saved names. The records left when the deadline
-   has passed keep the old name, and their number is traced.
+7. **Rewrite each record.** `Rebuild(..., rename)` writes the names of each host record (8.9): the saved names, or,
+   before the update, the new name in place of the saved one. The records left when the deadline has passed keep the
+   old name, and their number is traced.
 
 `plugin/NamesCopy/NamesCopyPlugin.cs`, `ReadOther` (about lines 637–642):
 
@@ -10700,8 +10866,8 @@ private static Entity ReadOther(IOrganizationService service, CopyPlan plan, Gui
 As in `ReadRecord`, a query rather than a `Retrieve`: a record that is not found gives no row instead of a failed call
 (8.7).
 
-**The new name in place of the saved one.** In PreOperation the new name is not saved yet, so the join to the renamed
-record's table in `ReadLinks` still returns the old name. `ReadLinks` therefore puts `rename` in place of the link to
+**The new name in place of the saved one** (a step before the update only). In PreOperation the new name is not saved
+yet, so the join to the renamed record's table in `ReadLinks` still returns the old name. `ReadLinks` therefore puts `rename` in place of the link to
 the renamed record. `plugin/NamesCopy/NamesCopyPlugin.cs`, `ReadLinks` (about line 1245; the whole function is in 8.9):
 
 ```csharp
@@ -10714,11 +10880,11 @@ name, find that the text differs from the one the first update has just written,
 second update.
 
 **A record linked to itself.** In a self-referencing relationship (8.3), the renamed record can be one of the host
-records linked to it. Rebuilding it would send a second Update of the same record from inside its own update. That
-would change the record's row version before the update being saved is written, and fail an update that checks the
-row version. `CopyIntoTarget` puts the copy into the `Target` of the update being saved instead, so that one save
-writes both the new name and its copy. After the update (`contact`, `systemuser`, `lead`), the update is saved already
-and a change to its `Target` would not be: the record is rebuilt like the others, by an Update of its host columns.
+records linked to it. After the update it is rebuilt like the others, by an Update of its host columns: its own update
+is saved already, and a change to its `Target` would not be. Before the update (a step made before 1.2.2), rebuilding
+it would send a second Update of the same record from inside its own update. That would change the record's row version
+before the update being saved is written, and fail an update that checks the row version. There, `CopyIntoTarget` puts
+the copy into the `Target` of the update being saved instead, so that one save writes both the new name and its copy.
 
 `plugin/NamesCopy/NamesCopyPlugin.cs`, `CopyIntoTarget` (about lines 627–631):
 
@@ -10784,8 +10950,8 @@ safely.
 | Delete 1 of 2 for the first delete of a request: a read fails | No (`IsInTransaction` is false) | Traced; the delete goes on without the copies, as it would without the plug-in |
 | Delete 1 of 2 for a nested or cascaded delete: a read fails | Yes | Thrown; the delete is rolled back |
 | Delete 2 of 2: a rewrite fails | Yes | Thrown, naming the record that cannot be written; the delete is rolled back |
-| Update: reading the saved name or the linked records fails | Yes (PreOperation; PostOperation for `contact`, `systemuser` and `lead`) | Thrown; the update, and with it the rename, is rolled back |
-| Update: a rewrite, or the copy into the update of a record linked to itself, fails | Yes | Thrown, naming the record that cannot be written; the update is rolled back |
+| Update: reading the saved name or the linked records fails | Yes | Thrown; the update, and with it the rename, is rolled back |
+| Update: a rewrite fails | Yes | Thrown, naming the record that cannot be written; the update is rolled back |
 | A setting that cannot work (not an N:N relationship, host column not text, the host table's primary name column or a column the name of `contact`, `systemuser` or `lead` is made from, calculated, read-only, missing, no maximum length) | Either | Traced in every execution that meets it; skipped; the link, delete or update is kept |
 | A host record deleted meanwhile | Either | Traced ("no longer exists"); skipped |
 | The 30-second budget of a delete or rename operation is used up | Yes | Traced with the number of records left; the delete or rename is kept |
@@ -11152,7 +11318,7 @@ solutions it is in (8.17.8).
 #### 8.17.3 Starting: the address check
 
 `start` runs once the page has loaded. It first checks where the page runs. `plugin/steps-page/namescopysteps.html`,
-`start` (about lines 1072–1077):
+`start` (about lines 1073–1078):
 
 ```js
 if (!/^https?:$/.test(location.protocol) || !/\/WebResources\//i.test(location.pathname)) {
@@ -11292,33 +11458,33 @@ removed". For each table it shows its display name and logical name, the relatio
 primary name column ("None: names cannot be copied" when it has none), and the state of each of its three steps.
 `tableInfo` reads the table's definition once: its display name, its primary name column, and whether an update can
 set that column (the column's `IsValidForUpdate`; only an explicit `false` counts as no). That decides how its Update
-step follows renames (`renameOf`, 8.17.7).
-`plugin/steps-page/namescopysteps.html`, `stepState` (about lines 574–610):
+step follows renames (`renameColumns`, 8.17.7).
+`plugin/steps-page/namescopysteps.html`, `stepState` (about lines 571–607):
 
 ```js
 /**
  * The state of one step of this page: missing, on, off, managed, on another message (changed with another tool:
- * Create can't correct that, see wrongMessages), or with other settings than this page gives it (for the Update step
- * of contact, systemuser and lead, also without the image of the name before the update, see renameOf). Where no
- * step can follow a table's renames (see renameOf), its Update step is not made, and one made before never runs.
+ * Create can't correct that, see wrongMessages), or with other settings than this page gives it (for the Update step,
+ * also without the image of the name before the update). Where no step can follow a table's renames (see
+ * renameColumns), its Update step is not made, and one made before never runs.
  */
 async function stepState(table, kind, info, tableManaged) {
   const step = stepById(await idOf(table, kind));
-  const rename = kind.filtered ? renameOf(info) : null;
-  const never = kind.filtered && !rename;
+  const columns = kind.filtered ? renameColumns(info) : "";
+  const never = columns === null;
   if (!step) return never ? { text: "Renames can't be followed", css: "error", detail: "No update can set " + info.nameColumn + "." } : { text: "Missing", css: "muted" };
   const message = step.sdkmessageid && step.sdkmessageid.name;
-  const same = !never && step.stage === (rename ? rename.stage : kind.stage) && step.mode === 0 && message === kind.message &&
+  const same = !never && step.stage === kind.stage && step.mode === 0 && message === kind.message &&
     step.sdkmessagefilterid && step.sdkmessagefilterid.primaryobjecttypecode === table &&
-    columnSet(step.filteringattributes) === columnSet(rename ? rename.filter : "") &&
-    (!rename || !rename.image || (state.images.get(step.sdkmessageprocessingstepid) || []).some((image) => isNameImage(image, info.nameColumn))) &&
+    columnSet(step.filteringattributes) === columnSet(columns) &&
+    (!columns || (state.images.get(step.sdkmessageprocessingstepid) || []).some((image) => isNameImage(image, info.nameColumn))) &&
     // A lower execution order than the page's (a step made before the page set it): Create raises it. Not where Create
     // can't change the step (Create is off here, or a step of the table is managed: Create skips the table): that is
     // done in development.
     (createBlocked() || tableManaged || typeof step.rank !== "number" || step.rank >= kind.rank);
   let text = message !== kind.message ? "On " + message + ", not " + kind.message + ": Remove, then Create" :
     never ? "Never runs: Remove, then Create" :
-    !same ? "Other settings: Create updates it" : step.statecode === 0 ? "On" : "Off";
+    !same ? "Other settings" + (createBlocked() || tableManaged ? "" : ": Create updates it") : step.statecode === 0 ? "On" : "Off";
   let css = !same ? "error" : step.statecode === 0 ? "ok" : "muted";
   // Where the step is, wherever it was moved (it is found by its id). A step in no solution (its adding failed) is
   // the only one Create puts into a solution (not of a table Create skips: a step of it is managed; nor one Create
@@ -11346,13 +11512,15 @@ async function stepState(table, kind, info, tableManaged) {
   execution order counts as the page's: **Create** keeps it (8.17.7). The execution order is compared only where
   **Create** can change the step: a step of a table that has a managed step (**Create** skips that table, 8.17.7), or
   any step where **Create** is off (`createBlocked`, 8.17.8), shows On or Off whatever its order, as it is changed in
-  development. The filtering attributes are compared as a set, in any case and order (`columnSet`): Dataverse may keep
-  them in another order. For the Update step of `contact`, `systemuser` and `lead`, a missing name image, or one with
-  other settings, counts too (`isNameImage`: alias `NToNMultiSelectName`, a pre-image of `Target` with the table's name
-  column). An Update step of these tables made by the steps page of 1.1.0 (before the update, filtered on `fullname`)
-  shows this state: **Create** moves it after the update and gives it the name image (13.1).
+  development. For the same reason, such a step with another of these differences shows only **Other settings**. A step
+  with other settings that is off shows this state, not Off. The
+  filtering attributes are compared as a set, in any case and order (`columnSet`): Dataverse may keep
+  them in another order. For the Update step, a missing name image, or one with other settings, counts too
+  (`isNameImage`: alias `NToNMultiSelectName`, a pre-image of `Target` with the table's name column). An Update step
+  made before 1.2.2 (for contacts, users and leads, before 1.2.0) runs before the update, without an image, and shows
+  this state: **Create** moves it after the update and gives it the name image (13.1).
 * **Renames can't be followed** (in red), with "No update can set `<name column>`." under it: no update can set the
-  table's name, and the table is none of `contact`, `systemuser` and `lead` (`renameOf` gives null). No step can follow
+  table's name, and the table is none of `contact`, `systemuser` and `lead` (`renameColumns` gives null). No step can follow
   its renames, so the page makes no Update step for it.
 * **Never runs: Remove, then Create** (in red): such a table has an Update step made before, for example by the steps
   page of 1.1.0. It never runs. Under it, "No update can set `<name column>`: renames of `<table>` can't be followed."
@@ -11388,8 +11556,8 @@ async function stepId(table, kind) {
 
 The id is a name-based UUID (version 5, as RFC 4122 defines it): the SHA-1 hash of the namespace `STEP_NAMESPACE` and
 the name `<table in lower case>|<kind>`, where the kind is `find` (Delete 1 of 2), `rebuild` (Delete 2 of 2) or
-`rename` (Update). The name image of the Update step of `contact`, `systemuser` and `lead` gets its id the same way,
-from `<table>|rename-image` (`writeImage`, 8.17.7). What follows from it:
+`rename` (Update). The name image of the Update step gets its id the same way, from `<table>|rename-image`
+(`writeImage`, 8.17.7). What follows from it:
 
 * **Create again updates the same steps.** It never makes a second set, also after the steps were moved to another
   solution: the page finds a step by its id, wherever it is.
@@ -11404,29 +11572,29 @@ from `<table>|rename-image` (`writeImage`, 8.17.7). What follows from it:
 #### 8.17.7 Creating or updating the steps
 
 The three steps of a table are described once, each with its message, stage and execution order (`rank`: 1 for the
-Delete steps, 1000 for the Update step, which runs after the table's own PreOperation steps, 8.11). With them are the
-tables whose Update step runs after the update (`NAME_PARTS`) and the alias of its image (`NAME_IMAGE`).
+Delete steps, 1000 for the Update step, 8.11). With them are the tables whose name Dataverse makes from other columns
+(`NAME_PARTS`) and the alias of the Update step's image (`NAME_IMAGE`).
 `plugin/steps-page/namescopysteps.html`, `KINDS` and the orders (about lines 131–154):
 
 ```js
 // The steps this page creates for each linked table: the message and stage each part of the plug-in expects, and
-// the execution order (rank) among the steps of that message and stage. The Update step copies the name the update
-// holds when it runs: it runs after the table's own PreOperation steps (most keep rank 1), which may still change it.
-// Where Dataverse makes the name itself, the Update step runs after the update instead (see renameOf).
+// the execution order (rank) among the steps of that message and stage. The Update step runs after the update, with
+// an image of the name before it (NAME_IMAGE): when one request renames several records, all of them are saved by
+// then, so the copies get every new name.
 const KINDS = [
   { key: "find", message: "Delete", stage: 10, rank: 1, label: "Delete 1 of 2 (find linked records)",
     description: "Before a delete of this table, notes the records whose names column holds the name of the record being deleted. Works with step 2 of 2: keep both or neither." },
   { key: "rebuild", message: "Delete", stage: 40, rank: 1, label: "Delete 2 of 2 (update their names)",
     description: "After a delete of this table, writes the names columns of the records step 1 of 2 noted, without the deleted name. Works with step 1 of 2: keep both or neither." },
-  { key: "rename", message: "Update", stage: 20, rank: 1000, label: "Update (follow renames)", filtered: true,
-    description: "Before an update of this table that sets its name, compares the saved name with the new one; when it changes, writes the new name into the names columns of the records linked to it.",
-    descriptionAfter: "After an update of this table that sets a column its name is made from, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the names columns of the records linked to it." },
+  { key: "rename", message: "Update", stage: 40, rank: 1000, label: "Update (follow renames)", filtered: true,
+    description: "After an update of this table that sets its name, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the names columns of the records linked to it.",
+    descriptionParts: "After an update of this table that sets a column its name is made from, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the names columns of the records linked to it." },
 ];
 // The tables whose name Dataverse makes from other columns (fullname, which no update can set), and those columns: a
-// rename sets one of them. Their Update step runs after the update (stage 40), only for those columns, with an image
-// of the name before it under this alias, which the plug-in looks for (NamesCopyPlugin.NameImage). The plug-in copies
-// no names into those columns (NamesCopyPlugin.NameParts, the same list), so that its own writes never run the step.
+// rename sets one of them, and their Update step runs only for those. The plug-in copies no names into those columns
+// (NamesCopyPlugin.NameParts, the same list), so that its own writes never run the step.
 const NAME_PARTS = { contact: "firstname,middlename,lastname", systemuser: "firstname,middlename,lastname", lead: "firstname,middlename,lastname" };
+// The alias of the Update step's image of the name, which the plug-in looks for (NamesCopyPlugin.NameImage).
 const NAME_IMAGE = "NToNMultiSelectName";
 const byKey = (key) => KINDS.find((k) => k.key === key);
 // The Delete pair is created in this order (a lone Delete 2 of 2 finds nothing to do; a lone Delete 1 of 2 would
@@ -11435,22 +11603,19 @@ const CREATE_ORDER = ["rebuild", "find", "rename"].map(byKey);
 const REMOVE_ORDER = ["find", "rebuild", "rename"].map(byKey);
 ```
 
-**How the Update step follows renames** depends on the table's name column, which `tableInfo` reads (8.17.5).
-`plugin/steps-page/namescopysteps.html`, `renameOf` and `isNameImage` (about lines 352–377, shortened):
+**The columns of the Update step** depend on the table's name column, which `tableInfo` reads (8.17.5).
+`plugin/steps-page/namescopysteps.html`, `renameColumns` and `isNameImage` (about lines 352–374, shortened):
 
 ```js
 /**
- * How the Update step of a table follows renames: before the update (stage 20), only when it sets the table's name
- * column, which is how most tables are renamed. Dataverse makes the name of contact, systemuser and lead (fullname)
- * from firstname, middlename and lastname, and no update can set it: their step runs after the update (stage 40),
- * only when one of those is set, with an image of the name before it (NAME_IMAGE), so that the plug-in can compare
- * it with the saved one. Null where no update can set the name and it is none of those tables: no step can follow
- * its renames, so none is made. A table that wasn't found or has no name column keeps the first settings.
+ * The columns an update sets to rename a record of the table, which its Update step is limited to: the table's name
+ * column, or, where no update can set that (Dataverse makes the name of contact, systemuser and lead from other
+ * columns), the columns it is made from. Null where no update can set the name and it is none of those tables: no
+ * step can follow its renames, so none is made. "" for a table that wasn't found or has no name column.
  */
-function renameOf(info) {
-  if (!info || !info.nameColumn || info.nameUpdatable) return { stage: 20, filter: (info && info.nameColumn) || "", image: false };
-  const parts = NAME_PARTS[info.logicalName];
-  return parts ? { stage: 40, filter: parts, image: true } : null;
+function renameColumns(info) {
+  if (!info || !info.nameColumn) return "";
+  return info.nameUpdatable ? info.nameColumn : NAME_PARTS[info.logicalName] || null;
 }
 // ...
 /** Whether `image` is the image of the name before the update that this page gives an Update step (see writeImage). */
@@ -11460,9 +11625,12 @@ const isNameImage = (image, nameColumn) => image.entityalias === NAME_IMAGE && i
 
 | The table's name column | The Update step |
 | --- | --- |
-| Can be set by an update (most tables) | Before the update (stage 20), filtered on the name column, with the description of `KINDS` |
-| No update can set it, on `contact`, `systemuser` or `lead` (Dataverse makes it from other columns) | After the update (stage 40), filtered on `firstname`, `middlename` and `lastname`, with `descriptionAfter`, and the name image: alias and name `NToNMultiSelectName`, a pre-image (`imagetype` 0) of `Target` with the name column (`fullname`) |
+| Can be set by an update (most tables) | Filtered on the name column, with the description of `KINDS` |
+| No update can set it, on `contact`, `systemuser` or `lead` (Dataverse makes it from other columns) | Filtered on `firstname`, `middlename` and `lastname`, with `descriptionParts` |
 | No update can set it, on any other table | None: no step can follow its renames. The table gets its two Delete steps; section 2 shows "Renames can't be followed", or "Never runs: Remove, then Create" for an Update step made before (8.17.5) |
+
+Every Update step runs after the update (stage 40), with the name image: alias and name `NToNMultiSelectName`, a
+pre-image (`imagetype` 0) of `Target` with the name column.
 
 `columnSet` writes a comma-separated list of columns in lower case and in one order, so that the filtering attributes
 and the image's columns compare whatever order Dataverse keeps them in. `columnsText` writes such a list as words
@@ -11476,7 +11644,7 @@ Delete and Update steps for: `<tables>`?", followed by where new steps go (`targ
    filter of each message and table and its `iscustomprocessingstepallowed`), none of its steps may be managed, and
    none may be on another message than its own (`wrongMessages`). A table that fails is skipped whole, with the reason
    in the log, and nothing of it is changed; the others go on. A table's steps (`kinds`) are all three, or the two
-   Delete steps where no step can follow its renames (`renameOf` gives null).
+   Delete steps where no step can follow its renames (`renameColumns` gives null).
 2. **`NToNMultiSelectTableSteps` first, when a step is to go into it.** Where the page is in no unmanaged solution and
    that solution is not there yet (8.17.8), `needsTarget` looks for a step of the tables that is new or in no solution,
    and `ensureTarget` makes the solution before any step is written. If it cannot be made, no step is written: `run`
@@ -11496,7 +11664,7 @@ unmanaged solution, as in test or production with the managed package, 8.17.8), 
 back on in the browser's developer tools) asks nothing, writes nothing and logs `MANAGED_NOTE`, "The plug-in comes from
 a managed solution here: create the steps in development and deploy them with your solution."
 
-`plugin/steps-page/namescopysteps.html`, `createSteps`, the start and step 2 (about lines 828–869, shortened):
+`plugin/steps-page/namescopysteps.html`, `createSteps`, the start and step 2 (about lines 825–867, shortened):
 
 ```js
 async function createSteps() {
@@ -11513,7 +11681,7 @@ async function createSteps() {
     if (!state.target.managed && !state.target.id && await needsTarget(plans)) await ensureTarget();
 ```
 
-`plugin/steps-page/namescopysteps.html`, `needsTarget` (about lines 893–902):
+`plugin/steps-page/namescopysteps.html`, `needsTarget` (about lines 891–900):
 
 ```js
 /** Whether a step of `plans` goes into the solution new steps go into: a new one, or one that is in no solution. */
@@ -11533,7 +11701,7 @@ go into, and so does an existing step that is in no solution. It looks at the st
 Update step that is not made does not count.
 
 The last two checks of step 1. `plugin/steps-page/namescopysteps.html`, `createSteps` and `wrongMessages` (about lines
-853–863 and 904–911):
+851–861 and 902–909):
 
 ```js
 const existing = await pageSteps(table);
@@ -11559,22 +11727,22 @@ function wrongMessages(existing) {
 ```
 
 Each step is written by `writeStep`.
-`plugin/steps-page/namescopysteps.html`, `writeStep` (about lines 913–967):
+`plugin/steps-page/namescopysteps.html`, `writeStep` (about lines 911–968):
 
 ```js
 async function writeStep(plan, kind) {
   const id = await idOf(plan.table, kind);
-  // The Update step's stage, filter and image follow the table's name (see renameOf).
-  const rename = kind.filtered ? renameOf(plan.info) : null;
+  // The Update step is limited to the columns that rename a record of the table (see renameColumns).
+  const columns = kind.filtered ? renameColumns(plan.info) : null;
   const fields = {
     name: "N:N Multi-Select names copy: " + kind.label + " for " + plan.table,
-    description: rename && rename.image ? kind.descriptionAfter : kind.description,
-    stage: rename ? rename.stage : kind.stage,
+    description: columns && columns !== plan.info.nameColumn ? kind.descriptionParts : kind.description,
+    stage: kind.stage,
     mode: 0,
     rank: kind.rank,
     supporteddeployment: 0,
     asyncautodelete: false,
-    filteringattributes: rename ? rename.filter : null,
+    filteringattributes: columns,
     "sdkmessagefilterid@odata.bind": "/sdkmessagefilters(" + plan.filters[kind.message].id + ")",
   };
   const existing = await api("GET", "sdkmessageprocessingsteps(" + id + ")?$select=statecode,ismanaged,rank,_plugintypeid_value&$expand=sdkmessageid($select=name)", undefined, { allow404: true });
@@ -11600,6 +11768,9 @@ async function writeStep(plan, kind) {
   if (existing && typeof existing.rank === "number" && existing.rank >= kind.rank) delete fields.rank;
   let what;
   if (existing) {
+    // The image first: a step after the update without one follows no rename, and one made before the update by an
+    // earlier version of this page doesn't look at it.
+    if (columns) await writeImage(plan, kind, id);
     await api("PATCH", "sdkmessageprocessingsteps(" + id + ")", fields);
     what = "updated";
     if (existing.statecode !== 0) {
@@ -11614,23 +11785,24 @@ async function writeStep(plan, kind) {
     }, fields));
     what = "created";
   }
-  log(plan.table + ": " + kind.label + " " + what + (rename ? ", only when " + columnsText(rename.filter) + " changes" : "") + ".", "ok");
-  // The image of the name before the update, before the step goes into a solution (see below).
-  if (rename && rename.image) await writeImage(plan, kind, id);
+  log(plan.table + ": " + kind.label + " " + what + (columns ? ", only when " + columnsText(columns) + " changes" : "") + ".", "ok");
+  // The image of a new Update step, before the step goes into a solution (see below).
+  if (!existing && columns) await writeImage(plan, kind, id);
 ```
 
 * **The settings.** The name *N:N Multi-Select names copy: `<label>` for `<table>`*, the description of `KINDS`, the
   stage, synchronous (`mode` 0), the execution order of `KINDS` (`rank`: 1 for the Delete steps, 1000 for the Update
   step), server deployment (`supporteddeployment` 0), and the message filter of the message and table, which makes the
-  table the step's primary table. The Delete steps get no filtering attributes. The Update step gets the stage,
-  filtering attributes and description that `renameOf` gives (above): for most tables stage 20 and the table's primary
-  name column, logged as "`<table>`: Update (follow renames) created, only when `<name column>` changes."; for
-  `contact`, `systemuser` and `lead` stage 40, `firstname,middlename,lastname` and `descriptionAfter`, logged as "...,
-  only when firstname, middlename or lastname changes.", then the name image (`writeImage`, below).
+  table the step's primary table. The Delete steps get no filtering attributes. The Update step gets the filtering
+  attributes that `renameColumns` gives (above): for most tables the table's primary name column, logged as
+  "`<table>`: Update (follow renames) created, only when `<name column>` changes."; for `contact`, `systemuser` and
+  `lead` `firstname,middlename,lastname`, logged as "..., only when firstname, middlename or lastname changes.". It also
+  gets the name image (`writeImage`, below).
 * **A new step** is created with the computed id (8.17.6), on the plug-in type, for the message.
 * **An existing step** is updated in place: its settings are set again (so a step with *Other settings* gets the
-  page's settings back, also an Update step of `contact`, `systemuser` or `lead` made before the update by the steps
-  page of 1.1.0, which moves after the update), and a step that is off is turned back on. The execution order is the
+  page's settings back, also an Update step made before 1.2.2, which moves after the update), and a step that is off is
+  turned back on. The Update step gets its image first: without it, the step would follow no rename from the moment it
+  runs after the update, while a step that still runs before the update does not look at it. The execution order is the
   one setting that can stay: the `GET` reads the step's `rank`, and when it is higher than or equal to the page's,
   `rank` is left out of the `PATCH`. A higher order that an administrator set is kept; a lower one is raised (an Update
   step made with the order 1 gets 1000).
@@ -11655,11 +11827,11 @@ async function writeStep(plan, kind) {
 * **A managed step** is never changed: the table is skipped in step 1 above, and `writeStep` refuses one that came
   with an import since the page read the steps.
 
-**The name image.** `plugin/steps-page/namescopysteps.html`, `writeImage` (about lines 985–1010):
+**The name image.** `plugin/steps-page/namescopysteps.html`, `writeImage` (about lines 986–1011):
 
 ```js
 /**
- * The image of the name before the update on the Update step `stepId` (see renameOf): made with this page's id for it
+ * The image of the name before the update on the Update step `stepId`: made with this page's id for it
  * (a name-based UUID, as the steps' ids), or set back to this page's settings when they were changed. An image of the
  * step is this one by that id, or by its alias. Removing the step removes its images with it.
  */
@@ -11687,15 +11859,15 @@ async function writeImage(plan, kind, stepId) {
 ```
 
 * **What it writes**: an image named and aliased `NToNMultiSelectName`, a pre-image (`imagetype` 0) of the `Target`
-  with the table's name column (`fullname`), the one the plug-in looks for (`NameImage`, 8.11).
+  with the table's name column, the one the plug-in looks for (`NameImage`, 8.11).
 * **Its id** is a name-based UUID, as the steps' ids (8.17.6): the same table gets the same image id in every
   environment.
 * **An image the step already has** is found by that id, or else by its alias in any case. When its settings differ
   (`isNameImage`), the page sets them back; when they are right, nothing is written or logged. Otherwise the image is
-  created. The log says "`<table>`: Update (follow renames) image NToNMultiSelectName created (fullname before the
+  created. The log says "`<table>`: Update (follow renames) image NToNMultiSelectName created (`<name column>` before the
   update)." or "... updated ...".
-* **Before the solution.** `writeStep` writes the image before it adds a new step to a solution, so that the image
-  goes into the solution with the step, as a part of it.
+* **Before the solution.** `writeStep` writes the image of a new step before it adds the step to a solution, so that
+  the image goes into the solution with the step, as a part of it.
 * Removing the step removes its images with it (8.17.9).
 
 The rest of `writeStep` adds a new step to a solution when needed (8.17.8).
@@ -11704,7 +11876,7 @@ The rest of `writeStep` adds a new step to a solution when needed (8.17.8).
 
 New steps go into **one** solution: the unmanaged solution the page is in, or `NToNMultiSelectTableSteps` where it is
 in none. Where it is in none and the plug-in comes from a managed solution, the page creates no steps at all (below).
-`readSteps` finds the solutions it is in by its own web resource. `plugin/steps-page/namescopysteps.html`, `readSteps` (about lines 427–442):
+`readSteps` finds the solutions it is in by its own web resource. `plugin/steps-page/namescopysteps.html`, `readSteps` (about lines 424–439):
 
 ```js
 // The unmanaged solutions this page is in, found by its own web resource: the one that also holds the plug-in
@@ -11737,7 +11909,7 @@ pickTarget();
 
 `pickTarget` sets the solution new steps go into, `createBlocked` says where the page creates none, and `choose` keeps a
 choice made on the page.
-`plugin/steps-page/namescopysteps.html`, `pickTarget`, `createBlocked` and `choose` (about lines 445–474, shortened):
+`plugin/steps-page/namescopysteps.html`, `pickTarget`, `createBlocked` and `choose` (about lines 442–471, shortened):
 
 ```js
 /**
@@ -11802,7 +11974,7 @@ for your tables*), open the page again or select **Refresh**, and, if the page i
 solution, choose yours in the list. New steps then go into it. Steps made before stay where they are: move those
 yourself (8.17.12). The page is then also a component of your solution and goes with it to test and production.
 
-`plugin/steps-page/namescopysteps.html`, `writeStep`, the end (about lines 968–983):
+`plugin/steps-page/namescopysteps.html`, `writeStep`, the end (about lines 969–984):
 
 ```js
   // A new step goes into the solution this page is in (the chosen one when it is in several), or
@@ -11857,7 +12029,7 @@ plug-in comes from a managed solution here: create the steps in development and 
 the page's steps of the ticked tables, or of every table that has at least one unmanaged step of the page. They first
 ask: "Remove the Delete and Update steps of: `<tables>`? Deletes and renames of their records are then no longer
 followed in the host columns." `plugin/steps-page/namescopysteps.html`, `removeSteps` and `removeAll` (about lines
-1017–1035 and 1039–1045):
+1018–1036 and 1040–1046):
 
 ```js
 for (const table of tables) {
@@ -11908,7 +12080,7 @@ they depend on it, and Dataverse refuses to remove the plug-in while they exist 
 
 **The steps the page did not make.** The plug-in can also have Delete or Update steps that the page did not make, for
 example steps registered by hand with the Plugin Registration Tool (12.5). `plugin/steps-page/namescopysteps.html`,
-`otherSteps` (about lines 753–768):
+`otherSteps` (about lines 750–765):
 
 ```js
 /**
@@ -11945,8 +12117,8 @@ replaces the old ones, sets the warning, the list of solutions (filled with the 
 page is in more than one unmanaged solution, 8.17.8) and the note under the buttons. Two drawings can overlap, for
 example a change of a linked side in section 1 while the previous drawing still waits for a table's metadata. The
 **render token** keeps only the newest. At the end, where the page creates no steps, `render` also locks **Create**
-(8.17.8). `plugin/steps-page/namescopysteps.html`, `render` (about lines 633–635,
-724–729 and 746–751):
+(8.17.8). `plugin/steps-page/namescopysteps.html`, `render` (about lines 630–632,
+721–726 and 743–748):
 
 ```js
 async function render() {
@@ -11968,7 +12140,7 @@ async function render() {
 }
 ```
 
-Every action runs through `run`. `plugin/steps-page/namescopysteps.html`, `run` (about lines 794–811):
+Every action runs through `run`. `plugin/steps-page/namescopysteps.html`, `run` (about lines 791–808):
 
 ```js
 async function run(work) {
@@ -12025,8 +12197,8 @@ async function run(work) {
 * **Writes it makes.** Steps on the plug-in type `NToNMultiSelect.NamesCopy.NamesCopyPlugin`: it creates and updates
   them, deletes them only when you remove them, and adds a new step (or one in no solution) to one solution: the
   unmanaged solution the page is in (the one chosen on the page when it is in several), or `NToNMultiSelectTableSteps`,
-  which it creates only where the page is in no unmanaged solution and a new step needs it. On the Update step of
-  `contact`, `systemuser` and `lead` it also creates or corrects the name image (8.17.7). Where the plug-in comes
+  which it creates only where the page is in no unmanaged solution and a new step needs it. On the Update step
+  it also creates or corrects the name image (8.17.7). Where the plug-in comes
   from a managed solution and the page is in no unmanaged solution, it creates and updates no steps at all (8.17.8). A
   `PATCH` never creates a step or an image (`If-Match: *`), and managed steps are never changed or removed.
 * **What the steps can do.** The steps only make Dataverse call the plug-in for deletes and renames of a table. They
@@ -12045,10 +12217,11 @@ The usual way: **create the steps in development and deploy them with your own s
    released package, imported over it as a managed upgrade, removes the components that package does not contain, and
    with them the steps.
 3. Export that solution (managed for test and production) and import it where `NToNMultiSelectWithPlugin` is
-   installed: the steps depend on the plug-in.
+   installed: the steps depend on the plug-in. The Update steps made with 1.2.2 need the plug-in of 1.2.0 or later
+   (10.8).
 4. The steps keep their ids in every environment (8.17.6). The page there shows them as *On* and "Managed, in
-   `<your solution>`: change it in development". The name image of the Update step of `contact`, `systemuser` and
-   `lead` is part of its step and goes with it.
+   `<your solution>`: change it in development". The name image of the Update step is part of its step and goes with
+   it.
 
 The released packages never contain table steps.
 
@@ -12159,10 +12332,10 @@ writeFileSync(solutionXmlPath, solutionXml);
 ```
 
 * The form library's `VERSION = "__VERSION__"` becomes the control version. The library adds it to the bundle address
-  (`?v=1.2.1`), so browsers download a new bundle after an upgrade.
+  (`?v=1.2.2`), so browsers download a new bundle after an upgrade.
 * The copy is written to the file name SolutionPackager expects: the web resource name without punctuation, followed by
   its id.
-* The solution version becomes the control version plus `.0` (1.2.1 → 1.2.1.0).
+* The solution version becomes the control version plus `.0` (1.2.2 → 1.2.2.0).
 
 **Step 3: build and package.** (about lines 41–44)
 
@@ -12520,7 +12693,7 @@ a solution zip. Two settings matter.
 <Descriptions>
   <Description description="Many-to-many multi-select field control that looks like the native multi-select choice field." languagecode="1033" />
 </Descriptions>
-<Version>1.2.1.0</Version>
+<Version>1.2.2.0</Version>
 <!-- Solution Package Type: Unmanaged(0)/Managed(1)/Both(2)-->
 <Managed>2</Managed>
 <Publisher>
@@ -12599,7 +12772,7 @@ other solutions without name clashes.
 | `control/NToNMultiSelect/ControlManifest.Input.xml` | 14 | `namespace="KV"` | `namespace="Contoso"`. The control becomes `Contoso.NToNMultiSelect`, its solution component `con_Contoso.NToNMultiSelect` and its bundle `cc_Contoso.NToNMultiSelect/bundle.js` |
 | `control/NToNMultiSelect/ControlManifest.Input.xml` | 3 (comment) | `N:N Multi-Select (KV.NToNMultiSelect)` | Your name (comment only) |
 | `control/NToNMultiSelect/index.ts` | 16 | `const CONTROL_NAME = "KV.NToNMultiSelect";` | `"Contoso.NToNMultiSelect"` (console prefix and `registerControl`) |
-| `control/NToNMultiSelect/index.ts` | 3412, 3417, 3424–3425 | `window.KV.NToNMultiSelect` (comment), `KV?:`, `w.KV` | `Contoso` in each (the window global the form library checks) |
+| `control/NToNMultiSelect/index.ts` | 3562, 3567, 3574–3575 | `window.KV.NToNMultiSelect` (comment), `KV?:`, `w.KV` | `Contoso` in each (the window global the form library checks) |
 | `solution/src/Other/Solution.xml` | 18, 21, 25 | Publisher unique name, display name and description `KV` | `Contoso` |
 | `solution/src/Other/Solution.xml` | 30 | `<CustomizationPrefix>kv</CustomizationPrefix>` | `con` (2 to 8 letters or digits, starting with a letter) |
 | `solution/src/Other/Solution.xml` | 32 | `<CustomizationOptionValuePrefix>72720</CustomizationOptionValuePrefix>` | Your publisher's choice value prefix (a number from 10000 to 99999; see below) |
@@ -12709,7 +12882,7 @@ and the field reads like the native lookups on the same form.
    English.
 4. For the Lookup design, do the same in `lookupStrings.ts`: copy its `en` block to a `de` block of the type
    `LookupStrings`, word it as the native lookup is worded in German, and let `lookupStringsFor` return it for the same
-   language ids. `control/NToNMultiSelect/src/lookupStrings.ts` (about lines 88–93) currently reads:
+   language ids. `control/NToNMultiSelect/src/lookupStrings.ts` (about lines 93–98) currently reads:
 
    ```ts
    /** French LCIDs, as in strings.ts. */
@@ -12782,8 +12955,8 @@ were measured from the native multi-select choice control, so both look the same
 The icons are characters of the **CRM MDL2** icon font (`GLYPH` at the end of the file); they are private-use
 characters and may look empty in your editor.
 
-**When you change the CSS**, also give `STYLE_ID` (`"ntnms-styles-v11"`) a new value, for example
-`"ntnms-styles-v12"`. `ensureStyles` injects nothing when an element with that id is already on the page, so another
+**When you change the CSS**, also give `STYLE_ID` (`"ntnms-styles-v12"`) a new value, for example
+`"ntnms-styles-v13"`. `ensureStyles` injects nothing when an element with that id is already on the page, so another
 build of this control on the same page could otherwise keep its CSS.
 
 If you change the list height, change `LIST_MAX_HEIGHT` (and `ROW_HEIGHT`, for the five-row list without *Select all*) in
@@ -12814,12 +12987,12 @@ in place of the `var(...)`, or take the property out of `themeTokens`.
 | Message and hint under the field | `.nlk-note`, `.nlk-caption` | `color:var(--nlk-error,#bc2f32)`, `color:var(--nlk-fg3,#616161)` |
 | Windows high contrast | `@media (forced-colors:active)` | System colours |
 
-When you change this CSS, give its own `STYLE_ID` (`"ntnms-lookup-styles-v8"`) a new value too, for example
-`"ntnms-lookup-styles-v9"`, for the same reason as above. `control/NToNMultiSelect/src/lookupStyles.ts` (about lines 136–137):
+When you change this CSS, give its own `STYLE_ID` (`"ntnms-lookup-styles-v10"`) a new value too, for example
+`"ntnms-lookup-styles-v11"`, for the same reason as above. `control/NToNMultiSelect/src/lookupStyles.ts` (about lines 141–142):
 
 ```ts
 /** Raise with every change of the CSS: a page that already holds an older copy's sheet would keep it (see ensureLookupStyles). */
-const STYLE_ID = "ntnms-lookup-styles-v8";
+const STYLE_ID = "ntnms-lookup-styles-v10";
 ```
 
 If you change the height of the heading, the rows or the strip, change the constants at the top of `lookupView.ts`
@@ -12833,9 +13006,9 @@ do): `.nlk button{margin:0}`, which is more specific than one class, would other
 The icons of the Lookup design are characters of the app's own icon font, "Dyn CRM Symbol", with an SVG path of each
 for a page without that font (`glyphs` in `lookupUi.ts`, 6.10.10).
 
-**Check:** reload with Ctrl+F5, then in the developer tools find `<style id="ntnms-styles-v11">` in `<head>` and inspect
+**Check:** reload with Ctrl+F5, then in the developer tools find `<style id="ntnms-styles-v12">` in `<head>` and inspect
 the field. Check the idle, hover, focused, open, read-only and high contrast looks (chapter 11), and the list with
-*Columns under each option*. For the Lookup design, find `<style id="ntnms-lookup-styles-v8">` (it is there once a
+*Columns under each option*. For the Lookup design, find `<style id="ntnms-lookup-styles-v10">` (it is there once a
 field in that design has loaded) and check its looks (11.19).
 
 ### 10.4 Add a new setting
@@ -12898,7 +13071,7 @@ as `LookupDesignSettings`, not in `ViewState`; `readConfig` reads the other sett
 2. Add its name to `DesignParameters` in `index.ts`, add a field to `LookupDesignSettings` in `src/lookupView.ts`, and
    read the setting in `readDesign`, which currently reads:
 
-   `control/NToNMultiSelect/index.ts`, `readDesign` (about lines 533–556):
+   `control/NToNMultiSelect/index.ts`, `readDesign` (about lines 542–567):
 
    ```ts
    function readDesign(p: DesignParameters, theme: object | undefined): LookupDesignSettings | null {
@@ -12906,7 +13079,8 @@ as `LookupDesignSettings`, not in `ViewState`; `readConfig` reads the other sett
        const header = typeof p.listHeader?.raw === "string" ? p.listHeader.raw.trim() : "";
        const noHeader = header.toLowerCase() === "none";
        const blankHeader = header.toLowerCase() === "blank";
-       const labelHeader = header.toLowerCase() === "label";
+       const tooltipHeader = header.toLowerCase() === "label and tooltip";
+       const labelHeader = tooltipHeader || header.toLowerCase() === "label";
        const chipBrackets = String(p.chipFormat?.raw ?? "0") === "1";
        return {
            chipColumns: chipColumnsOf(p.chipColumns?.raw),
@@ -12921,6 +13095,7 @@ as `LookupDesignSettings`, not in `ViewState`; `readConfig` reads the other sett
            hideHeader: noHeader,
            blankHeader,
            labelHeader,
+           tooltipHeader,
            hideEmptyFoot: String(p.allowCreate?.raw ?? "0") === "2",
            theme,
        };
@@ -13119,23 +13294,23 @@ the table's steps, then **Create** makes them again (8.17.7); if they were in a 
 elsewhere, add them to it again.
 
 **Contacts, users and leads.** Dataverse makes the name of a contact, a user (`systemuser`) or a lead, `fullname`,
-from `firstname`, `middlename` and `lastname`, and no update can set `fullname` itself: a step that waits before the
-update for a new `fullname` would never run. For these three tables the page makes the Update step after the update
-instead (PostOperation, stage 40), filtered on `firstname`, `middlename` and `lastname`, with an image of the name
-before the update (a pre-image of `fullname`, named `NToNMultiSelectName`). The plug-in compares that name with the
-one saved and, when it changed, writes the new name into the host columns of the linked records (8.11). **What was
-done** says so, for example "contact: Update (follow renames) created, only when firstname, middlename or lastname
-changes." and "contact: Update (follow renames) image NToNMultiSelectName created (fullname before the update)."
-Every other table gets its Update step before the update (PreOperation, stage 20), filtered on its name column. A
-table whose name no update can set, other than these three, gets only its two Delete steps: section 2 shows "Renames
-can't be followed" for its Update step, and "Never runs: Remove, then Create" for one made before.
+from `firstname`, `middlename` and `lastname`, and no update can set `fullname` itself. For these three tables the page
+filters the Update step on those columns, and **What was done** says so, for example "contact: Update (follow renames)
+created, only when firstname, middlename or lastname changes." Any other table gets its Update step filtered on its name
+column. A table whose name no update can set, other than these three, gets only its two Delete steps: section 2 shows
+"Renames can't be followed" for its Update step, and "Never runs: Remove, then Create" for one made before.
 
-**After an upgrade from 1.1.0**, open the page if contacts, users or leads are linked tables. The page of 1.1.0 made
-their Update step before the update, filtered on `fullname`, so it never runs; section 2 now shows it as "Other
-settings: Create updates it". Tick those tables and select **Create**: the step keeps its id, and gets the stage, the
-columns and the image. Their renames are followed from then on; a host column that kept an old name gets the new one
-at the record's next rename, or when its links next change. Where you deployed the steps with a solution of yours,
-deploy it again (8.17.12).
+**After an upgrade from a version before 1.2.2**, open the page. The Update step now runs after the update, with an
+image of the name before it, so that the host columns get every new name when one request renames several records (8.11);
+section 2 shows one made before as "Other settings: Create updates it" (those of contacts, users and leads made with
+1.2.0 or 1.2.1 already run after the update, and show *On*). Tick those tables and select **Create**: the step keeps
+its id, and gets the stage and the image. Until then it goes on following renames made one at a time, except
+a step made by the page of 1.1.0 for contacts, users or leads: that one was filtered on `fullname` and never ran. A host
+column that kept an old name gets the new one at the record's next rename, or when its links next change. Where you
+deployed the steps with a solution of yours, deploy it again (8.17.12). In an environment that still has 1.1.0 or
+earlier, import the new package first: that plug-in does nothing in a step that runs after the update. Where the steps
+were made on the page in test or production itself (1.0.0 and 1.0.1 allowed it), remove them there right before that
+import (**Remove all the steps made here**): they have the same ids and block it.
 
 **To test and production.** Add the steps to a solution of your own that you deploy (**Solutions** → your solution →
 **Add existing** → **Plug-in step**), and import it where `NToNMultiSelectWithPlugin` is installed (8.17.12). Do not
@@ -13149,8 +13324,7 @@ page does not create any: **Create** is greyed out (8.17.8).
 
 **After an import of `NToNMultiSelectWithPlugin`**, including upgrades, the page's steps stay as they are, as long as
 they are not deployed inside `NToNMultiSelectWithPlugin`: no released package contains them (8.17.12). There is
-nothing to redo for them, but for the Update steps of contacts, users and leads once after the upgrade from 1.1.0
-(above).
+nothing to redo for them, but for the Update steps once after an upgrade from a version before 1.2.2 (above).
 
 **Removing them.** **Remove the steps of the ticked tables**, or **Remove all the steps made here** (8.17.9). Remove
 them before you uninstall the plug-in: they depend on it.
@@ -13182,6 +13356,10 @@ Key points:
   The build expects exactly one Associate and one Disassociate step file, so also change the expected messages in its
   check (recipe 10.7).
 * PreValidation runs before the transaction, so refusing a link there costs little and changes nothing.
+* A rule that counts the links meets the control's order of writing: with *Save the selection* = *With the record* the
+  new links go out before the removals (5.11.2), and the last value of a required host column is removed only once
+  another one is saved (5.10). On a full record, users therefore remove a value and save before they pick another one,
+  and with a required host column and a limit of 1 the rule has to accept a second link.
 
 ---
 
@@ -13253,6 +13431,8 @@ value, typing does nothing, Escape collapses an expanded field, Tab moves to the
 | Backspace in the empty search box, list closed | The last value is highlighted; ← → Delete work as after an × |
 | Backspace while the list is open | Nothing happens to the values |
 | Click "+N" with several lines of values | All values show, the first one highlighted, as in the screenshot in 6.3 |
+| With the focus in the field, click a button or a link right under it | The click lands on what was under the pointer, and the field goes back to one line |
+| Pick several records with ↓ and Enter, one of them refused by the server | The list closes and the message shows; the next ↓ or Enter opens the list where the keys were, not at *Select all* |
 
 "+N" also closes an open list. The field stays open when the mouse leaves, until the focus leaves the field (a click
 outside, or Tab). "less" collapses and keeps the focus and the highlight. A highlight on a lower value is scrolled
@@ -13378,14 +13558,15 @@ form or host column if you can, and the Plug-in Trace Log on **All** (12.4).
 | Rename a related record linked to some host records | Every host column that held its old name shows the new one, sorted into its place among the other names |
 | Update the related record with the name it already has (for example a Web API `PATCH` that sends the name), or change another column only | Nothing is written: the host records keep their *Modified On* and row version, and the trace shows no `updated` line |
 | Rename a record linked to many host records (for example 100) | The rename waits while the names are rewritten (about 10 records a second, 8.15); all host columns follow, or, beyond the 30-second budget, the trace says how many keep the old name |
-| Self-referencing relationship: rename a record linked to itself | Its own host column gets the new name in the same save, and the other linked records follow |
+| Self-referencing relationship: rename a record linked to itself | Its own host column gets the new name too, in an update right after the save, and the other linked records follow |
+| Rename several related records linked to one host record in one request (`UpdateMultiple` with an SDK tool, or an import) | The host column holds every new name (8.11) |
 | Turn the Update step off, rename | The rename works; the old name stays until their links next change |
-| A PreOperation step of the related table of your own that changes the name (for example one that trims it), then rename | The host columns get the name that step set: the Update step runs after it (execution order 1000, 8.11) |
+| A PreOperation step of the related table of your own that changes the name (for example one that trims it), then rename | The host columns get the name that step set: the Update step runs after the save (8.11) |
 | Close a host record linked to the related record (for example resolve a case), then delete or rename the related record | Refused and rolled back with "N:N Multi-Select could not copy the names into ..." naming that host record; after reopening it, or with the table's steps off, it works (8.10, 8.12) |
 | A delete that cascades to more records of the linked table than the 30-second budget covers | The delete works; once the time is up, the trace says for each further record "... the time for the copies of this delete ran out; the records linked to it keep its name until their links next change." (8.10) |
 | Import `NToNMultiSelectWithPlugin` again, then delete and rename a linked record | The steps page still shows the table's steps *On*, and the host columns follow (the import does not touch them, 8.17.12) |
 
-**Contacts, users and leads** follow renames with an Update step after the update (10.8, 8.11). Prepare a
+**Contacts, users and leads** follow renames through their first, middle and last name (10.8, 8.11). Prepare a
 relationship whose linked table is the contact table, for example between projects and contacts, with the contact
 table's steps created with the steps page, and a contact linked to some host records:
 
@@ -13402,7 +13583,7 @@ table's steps created with the steps page, and a contact linked to some host rec
 
 | Test | How | Expected |
 | --- | --- | --- |
-| Offline | Developer tools → Network → **Offline**, then pick | "Can't reach the server ..."; the pick is undone |
+| Offline | Developer tools → Network → **Offline**, then pick | "Can't reach the server ..."; the pick is undone, and the open list closes, so that the message shows |
 | Slow network | Network throttling (for example **Slow 4G** or **3G**), then pick several values quickly | Pale chips while saving; at most 4 requests at a time |
 | Leave while saving | With a slow network, pick and close the tab at once | The browser asks for confirmation. If you leave anyway, the links already saved stay, and the host column can miss their names until the record's links next change (5.8) |
 | Close the record while saving | Pick many values, then go back to the list | The writes finish; failures show as an app notification |
@@ -13448,8 +13629,9 @@ In a development environment with `NToNMultiSelectWithPlugin` installed unmanage
 | Choose your solution in the list, reload the page, tick a table without steps, **Create** | Choosing logs "New steps go into `<your solution>`."; after the reload your solution is still chosen; **Create** logs "... added to `<your solution>`." for each new step; steps that already existed stay where they are |
 | Where `NToNMultiSelectWithPlugin` is installed managed and the page is in no unmanaged solution (a test environment): open the page, try **Create**, then **Remove** a step the page made there before | **Create** is greyed out, and the note under the buttons says "The plug-in comes from a managed solution here: create the steps in development and deploy them with your solution. Before you uninstall the plug-in, remove the steps made here: they depend on it."; nothing is written; **Remove** still deletes a step that the page made there before |
 | Where the page is in no unmanaged solution and the plug-in is in an unmanaged one (the page taken out of `NToNMultiSelectWithPlugin` with **Remove** → **Remove from this solution**): **Create** | The note says "This page is in no unmanaged solution here, ..."; `NToNMultiSelectTableSteps` is made first, with the publisher of a solution that contains the plug-in, then the steps go into it |
-| Tick a linked contact, user or lead table, **Create** | Its Update step is made after the update: the log says "`<table>`: Update (follow renames) created, only when firstname, middlename or lastname changes." and "`<table>`: Update (follow renames) image NToNMultiSelectName created (fullname before the update)."; in the Plugin Registration Tool the step is PostOperation, with that image |
-| Delete that image with the Plugin Registration Tool, **Refresh**, then **Create** | The Update step shows "Other settings: Create updates it"; **Create** makes the image again |
+| Tick a linked contact, user or lead table, **Create** | The log says "`<table>`: Update (follow renames) created, only when firstname, middlename or lastname changes." and "`<table>`: Update (follow renames) image NToNMultiSelectName created (fullname before the update)."; in the Plugin Registration Tool the step is PostOperation, with that image |
+| Delete the image of an Update step with the Plugin Registration Tool, **Refresh**, then **Create** | The Update step shows "Other settings: Create updates it"; **Create** makes the image again |
+| Open the page after an upgrade, with an Update step made before 1.2.2 (PreOperation, without an image), then **Create** | The Update step shows "Other settings: Create updates it" (only "Other settings" where **Create** is greyed out); **Create** gives it the image and moves it to PostOperation |
 | A linked table whose name no update can set, other than contact, user and lead (if you have one) | Its Update step shows "Renames can't be followed"; **Create** makes its two Delete steps and logs "`<table>`: Update (follow renames) not made: no update can set `<column>`, so renames of `<table>` can't be followed." |
 
 ### 11.16 Selection on the form
@@ -13542,7 +13724,7 @@ their defaults unless a test says otherwise:
 | *Search row* = On click | The search row shows once the field is clicked or has the focus; a click beside the chips opens "Type to search ..." |
 | On hover or On click: with the focus in the search box, click a button or a link right under the field | The click lands on what was under the pointer: the search row stays until the click is over |
 | *Magnifier* = Always, in the bottom corner, with On hover or On click | The magnifier stays at the end of the last line of chips while the search row is hidden, and moves down into the search row when it shows; a click on it opens the list; Tab never stops on it |
-| *List header* empty, `label`, `blank`, `none`, then other text | The table's plural name; the field's label, in the user's language; an empty bar (with *Checkboxes* = On, the number selected stays in it); no bar, and no number; that text |
+| *List header* empty, `label`, `label and tooltip`, `blank`, `none`, then other text, on a column with a description | The table's plural name; the field's label, in the user's language, without the description; the label and the description; an empty bar (with *Checkboxes* = On, the number selected stays in it); no bar, and no number; that text |
 | *Show + New button* = No; *No, and no strip at the bottom of the list (Lookup design)*; Yes | An empty strip at the bottom of the list; the list ends with its last record; New in the strip, which opens quick create and gives the focus back to the field when it closes |
 | *Table icons* = Hide | No icon on the chips or in the list |
 | A related table with an icon of its own (a vector icon web resource); then block the request of that icon (developer tools → Network → right-click the request to `/WebResources/...` → **Block request URL**) and reload | Its icon on the chips and the rows; then the generic table icon |
@@ -13554,7 +13736,7 @@ their defaults unless a test says otherwise:
 | A field near the right edge of the window (a quick create pane) | The list lines up with the field's right edge, 350 px wide |
 | *Checkboxes* = On and *+N* = Off, the list open below the field: tick records until the chips need another line | The list moves down with the field, instead of jumping above it |
 | Form or field read-only | Chips without ×, no search row; an empty grey box without values; with *Open selected records*, the names still open the records |
-| A screen reader (Narrator, NVDA) | The search box is read as "*(field label)*, Multiple Selection Lookup"; picks and removals are announced ("Automation selected"), and so is the number of records listed ("5 items found.") |
+| A screen reader (Narrator, NVDA) | The search box is read as "*(field label)*, Multiple Selection Lookup" (the column's description after the label when it has one); picks and removals are announced ("Automation selected"), and so is the number of records listed ("5 items found.") |
 | Windows high contrast on | The box, the chips and the list are outlined (the box's outline thicker while the field has the focus); ticked boxes and the focus in the highlight colour |
 | User language French | The design's texts in French: "Rechercher *(field label)*", "Aucun enregistrement trouvé.", "Nouveau", "Plus..." |
 
@@ -13636,7 +13818,7 @@ Developer tools → **Network**, filter on `api/data`. The control's requests:
 | Unlink | `DELETE .../<entity set>(<id>)/<navigation property>(<related id>)/$ref` (with `?tag=...`) |
 | The record's save (*Save the selection* = *With the record*) | The form's own `PATCH` of the record, once (with *Write the links* = *Before the record is saved* the cancelled save sends nothing, and the save made again sends it), with the link requests after it, or before it with *Before* |
 | Names copy | `GET .../<entity set>(<id>)?$select=<host column>&$expand=<navigation property>(...)` (the record and its links, one request), then `PATCH .../<entity set>(<id>)` with `If-Match: <ETag>` and the host column, sent with `keepalive`; a `412` answer means the record changed meanwhile, and the copy reads again |
-| Form library | `GET <environment URL>/webresources/cc_KV.NToNMultiSelect/bundle.js?v=1.2.1` |
+| Form library | `GET <environment URL>/webresources/cc_KV.NToNMultiSelect/bundle.js?v=1.2.2` |
 
 A request's **Response** tab shows the Web API's error (`error.code`, `error.message`).
 
@@ -13663,7 +13845,7 @@ developers, also:
 | The plug-in does not update the host column | No active, published form with *Copy names* = Yes for that relationship; the cache (2 minutes); steps off; a host column that cannot take the copy; an import that bypasses plug-ins | Check each in that order; the trace log names column problems |
 | The trace shows `updated` lines for the record and column of the control's own links | The plug-in did not follow the control's tag: the host column has column security, the user may not write the record, or the host table gets no check (Dataverse does not answer `RetrievePrincipalAccess` for it, and the organization does not own it) (8.8) | Nothing to fix: the plug-in keeps the column right, at the cost of a rebuild on each of those links |
 | With *Names separator* = Comma, the host column still joins the names with "; " | Another copy of the field on the page (in the header, on another tab, in a dialog) says Semicolon: copies open together use the comma only when they all say Comma, and the copies with *Copy names* decide when there are any (4.10). The names copy plug-in writes "; " for a host column whose published forms do not all say Comma (8.5). Records saved before keep their text until their selection changes | Set the same value on every form that has the field, and on each copy of it |
-| A host column keeps the name of a deleted record, or a renamed record's old name | The linked table has no Delete and Update steps (the solution brings only the Associate and Disassociate steps); its steps are off; the record had more linked records than the 30-second budget covers, or the operation's budget was used up before its turn (the trace log says so); or, for a contact, a user or a lead, its Update step was made by the steps page of 1.1.0, before the update on `fullname`, and never runs (the page shows it as "Other settings: Create updates it") | Create the steps of the linked table with the steps page (recipe 10.8), or turn them back on (8.16); for contacts, users and leads after an upgrade from 1.1.0, **Create** their steps again (10.8). The name goes when those records' links next change |
+| A host column keeps the name of a deleted record, or a renamed record's old name | The linked table has no Delete and Update steps (the solution brings only the Associate and Disassociate steps); its steps are off; the record had more linked records than the 30-second budget covers, or the operation's budget was used up before its turn (the trace log says so); or its Update step was made before 1.2.2 (the page shows it as "Other settings: Create updates it"): it can leave old names when one request renames several records, and one made by 1.1.0 for a contact, a user or a lead never runs | Create the steps of the linked table with the steps page (recipe 10.8), or turn them back on (8.16); after an upgrade from a version before 1.2.2, **Create** them again (10.8). The name goes when those records' links next change |
 | After a rename in the record's dialog (*Open selected records* = *Yes, in a dialog*), the field shows the new name but the host column keeps the old one | The control copies the names when links change, never for a rename it reads; the Update step of the names copy plug-in copies renames (5.4.1, 8.11) | Install the solution with the plug-in and create the linked table's steps (recipe 10.8). Otherwise the next change of the field's links writes the names as they are then |
 | A linked record cannot be deleted or renamed: "N:N Multi-Select could not copy the names into `<table.column>` of `<table>` `<id>`: ..." | That host record cannot be updated: read-only once closed (a resolved case, a closed quote), or refused by a plug-in, real-time workflow or business rule of its table (8.10, 8.12) | Reopen it, or turn the linked table's Delete and Update steps off (8.16): the host records then keep the deleted or old name |
 | A delete that cascades to thousands of records of a linked table is cancelled after 2 minutes | Each deleted record of the table runs both Delete steps; the 30-second budget bounds the rewrites, not the steps (8.10) | Turn the table's Delete steps off before such a delete (8.16), and back on after it |
@@ -13745,18 +13927,19 @@ request from your fork, on the repository, and say what you changed and how you 
 
 | Version | Where | How it changes |
 | --- | --- | --- |
-| Control version, for example `1.2.1` | `version` on `<control>` in `ControlManifest.Input.xml` | By hand. **This drives everything else** |
-| Solution version, for example `1.2.1.0` | `solution/src/Other/Solution.xml` | Written by `build.mjs` (control version + `.0`), used by both solutions |
+| Control version, for example `1.2.2` | `version` on `<control>` in `ControlManifest.Input.xml` | By hand. **This drives everything else** |
+| Solution version, for example `1.2.2.0` | `solution/src/Other/Solution.xml` | Written by `build.mjs` (control version + `.0`), used by both solutions |
 | Form library `VERSION` | The web resource copy | Written by `build.mjs` |
 | Plug-in assembly version `1.0.0.0` | `plugin/NamesCopy/NamesCopy.csproj` (`<Version>`) and the registration files (`Version=1.0.0.0`) | By hand, rarely |
 
 Raise the control version for every release that changes the control (2.9). Use the third number for fixes and the
 second for new features: 1.1.0 added seven settings, and 1.2.0 the setting *Design* with nine settings of the Lookup
-design, so each raised the second number; 1.2.1 only fixed a double-click on a chip's × in the Lookup design, so it
-raised the third (1.0.1 → 1.1.0 → 1.2.0 → 1.2.1; solutions 1.2.1.0). The plug-in assembly stayed 1.0.0.0 in 1.1.0
-and 1.2.0, although the plug-in changed each time (1.1.0: it reads *Names separator*; 1.2.0: its cache, the Update
-step after the update for contacts, users and leads, and controls turned off on every client): an import replaces the
-assembly's content (below). 1.2.1 has the same plug-in as 1.2.0, still 1.0.0.0.
+design, so each raised the second number; 1.2.1 (a double-click on a chip's × in the Lookup design) and 1.2.2 (the
+field's label shown without the column's description, and the fixes below) are fixes, so they raised the third (1.0.1 →
+1.1.0 → 1.2.0 → 1.2.1 → 1.2.2; solutions 1.2.2.0). The plug-in assembly stayed 1.0.0.0 in 1.1.0 and 1.2.0, although the plug-in changed each
+time (1.1.0: it reads *Names separator*; 1.2.0: its cache, the Update step after the update for contacts, users and
+leads, and controls turned off on every client): an import replaces the assembly's content (below). 1.2.1 and 1.2.2 have
+the same plug-in as 1.2.0, still 1.0.0.0.
 
 **Updates of your managed solution.** A package with a higher version, imported over the installed managed solution
 (managed over managed), upgrades it in place: the forms keep the control and its settings, and the import replaces the
@@ -13766,32 +13949,67 @@ they were deployed in a solution of your own: an upgrade removes the components 
 steps deployed inside `NToNMultiSelectWithPlugin` would go. Add those to a solution of your own in development and
 deploy it before the upgrade (8.17.12).
 
-**Upgrading from 1.2.0 to 1.2.1.** Import the 1.2.1 solution over 1.2.0, as an upgrade (the same solution, managed
-over managed or unmanaged over unmanaged); after an unmanaged import, **Publish all customizations**. The first page
-load after the publish can still run 1.2.0; the next one runs 1.2.1. The forms keep the control and every setting.
-The only change is in the Lookup design: every click on a chip's × removes a value, however fast, and a double-click
-on a name still opens the record once (6.10.5); 1.2.0 ignored the second click of any double-click on a chip, so a
-double-click on × removed one value only. The plug-in and the steps page are those of 1.2.0, and the form library
-changes only by its version (7.4). As after every import of `NToNMultiSelectWithPlugin`, an unmanaged import turns
-the Associate and Disassociate steps back on and re-creates deleted ones; after a managed import, check them. Turn
-off again any that should stay off (8.16). The import does not touch the steps that the steps page made, as long as
-they are not deployed inside `NToNMultiSelectWithPlugin` (8.17.12).
+**Upgrading from 1.2.1 or 1.2.0 to 1.2.2.** Import the 1.2.2 solution over the installed one, as an upgrade (the same
+solution, managed over managed or unmanaged over unmanaged); after an unmanaged import, **Publish all customizations**.
+The first page load after the publish can still run the old version; the next one runs 1.2.2. The forms keep the control
+and every setting. From 1.2.1, users notice one change: where the column has a description, the texts that show the field's
+label no longer show it too (`withoutDescription`, 4.15); *List header* = `label and tooltip` keeps both in the heading
+of the list (6.10.6). 1.2.2 also fixes these:
 
-**Upgrading from 1.1.0 to 1.2.1.** Import the 1.2.1 solution over 1.1.0, as an upgrade, then **Publish all
-customizations**. The first page load after the publish can still run 1.1.0; the next one runs 1.2.1. The forms keep
-every setting, and the new settings take their defaults, which behave as 1.1.0 did (*Design* = Classic, 3.2.3). With
-the plug-in, the assembly keeps its version 1.0.0.0, so the import updates it in place: its Associate and
+* Classic design: the first click on a button, a check box or a link below a field that had just been used did nothing,
+  because the field folded under the mouse (`holdLook`, 6.3).
+* Classic design: when a change failed while the list was open, the list hid the message, and the next pick removed it
+  (6.7); the list now closes, and the keys go on from the row they were on (6.4.1).
+* Classic design: in a narrow list, *+ New* with a long table name was cut off (6.5). On a read-only field, the keyboard
+  fell off a value's link when the values were read again (`renderViewLinks`, 6.3).
+* Lookup design, *Search row* = *On click*: the first click on "+N", and on the arrow that folds the chips again, did
+  nothing, nor did the magnifier in Safari after a pick (6.10.4, 6.10.5).
+* Lookup design, *Search row* = *On hover* or *On click*: a list opened by a click on a field right below could show a
+  search row's height too low (`holdSearchRow`, 6.10.4).
+* Lookup design, *Checkboxes* = *On* with *Select all*: after a change that failed, the same keys as before could reach
+  *Select all* (`resumeRow`, 6.10.5).
+* Lookup design: a middle click on a chip's name opened no tab in Chrome and Edge on Windows (6.10.5).
+* Lookup design, with the only value removed at *Maximum selections*: text typed while the removal was being saved was lost.
+* Lookup design: the mouse wheel over a short list scrolled the form behind it, which closed the list.
+* Lookup design: after the list failed to load, the magnifier and Enter didn't try again while the list was open.
+* Both designs: dragging the scroll bar of the selected values could open the list (`onScrollBar`), and a very long word
+  in a message stuck out of a narrow field. In Safari, a click on *Select all* (and on "+N" in the Classic design) could
+  be lost while picks were being saved (`setText`, 6.5).
+* *Save the selection* = *With the record*: the message about changes that could not be saved stayed after a later save
+  had written them (`dropSettledError`), and so did the message about names that could not be copied (`onRight`).
+* *Copy names into the host column* without the plug-in: a change made in a subgrid of the form was not copied when the
+  field already showed the same change, waiting for the save, or when the record was closed right after it
+  (`finishGridChange`).
+* The names copy plug-in's Update step (below).
+
+From 1.2.0, the Lookup design changes too: every click on a chip's × removes a value, however
+fast, and a double-click on a name still opens the record once (6.10.5); 1.2.0 ignored the second click of any
+double-click on a chip, so a double-click on × removed one value only. The plug-in is that of 1.2.0, and the form library
+changes only by its version (7.4). The steps page now makes the Update step after the update for every table: open it in
+development and use **Create** where it shows "Other settings: Create updates it", then deploy the steps with your
+solution (8.11, 10.8). As after every import of `NToNMultiSelectWithPlugin`, an
+unmanaged import turns the Associate and Disassociate steps back on and re-creates deleted ones; after a managed import,
+check them. Turn off again any that should stay off (8.16). The import does not touch the steps that the steps page
+made, as long as they are not deployed inside `NToNMultiSelectWithPlugin` (8.17.12).
+
+**Upgrading from 1.1.0 to 1.2.2.** Import the 1.2.2 solution over 1.1.0, as an upgrade, then **Publish all
+customizations**. The first page load after the publish can still run 1.1.0; the next one runs 1.2.2. The forms keep
+every setting, and the new settings take their defaults, which behave as 1.1.0 did (*Design* = Classic, 3.2.3). On a
+column with a description, the messages that name the field show its label alone (4.15). With the plug-in, the assembly keeps its version 1.0.0.0, so the import updates it in place: its Associate and
 Disassociate steps, and the steps that the steps page made, stay. Then open the steps page (8.17) and use **Create**
 where it says so:
 
-* A linked `contact`, `systemuser` or `lead` table: an Update step that the steps page of 1.1.0 made for it (before
-  the update, filtered on `fullname`) never ran, so 1.1.0 could not follow renames of these records. The page shows it
-  as "Other settings: Create updates it"; **Create** moves it after the update, filters it on `firstname`,
-  `middlename` and `lastname`, and gives it the name image (8.11, 8.17.7).
+* An Update step that the steps page of 1.1.0 made (before the update, without an image) shows "Other settings: Create
+  updates it". **Create** moves it after the update and gives it the name image, so that the host columns get every new
+  name when one request renames several records (8.11, 8.17.7). The one of a linked `contact`, `systemuser` or `lead`
+  table was filtered on `fullname` and never ran, so 1.1.0 could not follow renames of these records; **Create** filters
+  it on `firstname`, `middlename` and `lastname`.
 * A linked table whose name no update can set, other than those three: an Update step made before shows "Never runs:
   Remove, then Create". Remove the table's steps; **Create** then makes its two Delete steps.
 
-In test and production, make these changes in development and deploy the steps with your solution (8.17.12).
+For test and production, make these changes in development and deploy the steps with your solution (8.17.12), after the
+1.2.2 package: the plug-in of 1.1.0 and earlier does nothing in a step that runs after the update. Steps made there on
+the page of 1.0.0 or 1.0.1 are removed first (10.8).
 Contacts, users and leads renamed before keep their old names in the host columns until their links next change.
 A rename reaches the host columns through the plug-in's Update step, otherwise only when the host records' links next
 change: the control no longer copies a rename when it reads the links again (1.1.0 copied one that changed the order
@@ -13856,8 +14074,8 @@ not create it (13.3).
 
 ### 13.5 The same-version caveat
 
-When a build keeps the control version of a copy that is already installed (for example a new build of 1.2.1 over an
-installed 1.2.1), Dataverse keeps the old code component. Environments that already have that version must remove the
+When a build keeps the control version of a copy that is already installed (for example a new build of 1.2.2 over an
+installed 1.2.2), Dataverse keeps the old code component. Environments that already have that version must remove the
 old copy first:
 
 1. Note the control's settings on each form that uses it, and whether the form uses the form library (handler
@@ -13939,7 +14157,7 @@ The tables in this appendix collect what the chapters explain one piece at a tim
 | `searchIcon` | Magnifier (Lookup design) | `Enum` (0 With the search row, 1 Always, in the bottom corner) | 0 (With the search row) |
 | `moreChips` | +N (Lookup design) | `Enum` (0 On, 1 Off) | 0 (On) |
 | `showIcon` | Table icons (Lookup design) | `Enum` (0 Show, 1 Hide) | 0 (Show) |
-| `listHeader` | List header (Lookup design, optional) | `SingleLine.Text` | empty = the related table's plural name; `label`, `blank`, `none` or a text of your own |
+| `listHeader` | List header (Lookup design, optional) | `SingleLine.Text` | empty = the related table's plural name; `label`, `label and tooltip`, `blank`, `none` or a text of your own |
 | `chipColumns` | Chip text columns (Lookup design, optional) | `SingleLine.Text` | empty (no chip text) |
 | `chipFormat` | Chip text format (Lookup design) | `Enum` (0 Separator: Name - Detail, 1 Brackets: Name (Detail)) | 0 (Separator) |
 | `chipSeparator` | Chip text separator (Lookup design, optional) | `SingleLine.Text` | empty = " - ", or ", " in brackets |
@@ -13995,13 +14213,13 @@ The limits, timings and fixed names worth knowing, with the file each is in (the
 | `MAX_SPOKEN_NAMES` | 10 | `src/view.ts` | Names spoken in the selection summary before only the count is said | |
 | `MAX_PENDING_RUNS` | 200 | `src/view.ts` | Changes of key kept while the open list waits for its rows; a run of the same key counts its presses, however many (6.4.1) | Past it, every later key but Ctrl+Home and Ctrl+End is dropped |
 | `PAGE_STEP` | 4 | `src/view.ts` | Rows a Page Up or Page Down key moves the highlight by | |
-| (literals in `view.ts`) | 70 px, 30 ms, 8 px | `src/view.ts` | Load-more distance from the end of the list; announcement delay; margin kept between the list and the window edge | |
+| (literals in `view.ts`) | 70 px, 30 ms, 8 px, 50 and 600 ms, 400 ms, 1 s | `src/view.ts` | Load-more distance from the end of the list; announcement delay; margin kept between the list and the window edge; how long the field keeps its size after a press outside it that brings no click, for a mouse and for a touch (6.3); how long the place of a list that a message closed takes the clicks (`coverPlace`, both designs, 6.7), and how long Escape and Backspace may be meant for it (`justClosed`, 6.4.1) | |
 | `MAX_COLLAPSED_CHIPS` | 50 | `src/lookupView.ts` | Lookup design: chips built while the field is collapsed under "+N" | |
 | `AUTO_LOAD_LIMIT` | 10 | `src/lookupView.ts` | Lookup design: pages the list loads by itself in a row without a new row to show (without checkboxes, records already picked are left out) before it stops and offers More... (5.2.3) | |
 | `POP_MIN_WIDTH` | 350 | `src/lookupView.ts` | Lookup design: the least width of the open list, in pixels, as the native list | |
 | `LEAST_SPACE` | 131 (40 + 48 + 43) | `src/lookupView.ts` | Lookup design: the least room the open list needs on its side of the field (heading, one record, strip); with less there and more on the other side, it goes there (6.10.8) | Keep in line with `.nlk-head`, `.nlk-row` and `.nlk-foot` in `lookupStyles.ts` |
 | `HEAD_SPACE`, `FOOT_SPACE` | 36, 43 | `src/lookupView.ts` | Lookup design: what the list needs less without its heading (*List header* = `none`) or its strip (*Show + New button* = *No, and no strip*) | |
-| (literals in `lookupView.ts`) | 40 px, 30 ms, 600 ms | `src/lookupView.ts` | Lookup design: load-more distance from the end of the list; announcement delay; the longest the search row stays after a press outside the field is released, until its click (*Search row* On hover or On click) | |
+| (literals in `lookupView.ts`) | 40 px, 30 ms, 50 and 600 ms | `src/lookupView.ts` | Lookup design: load-more distance from the end of the list; announcement delay; how long the search row stays after a press outside the field that brings no click, for a mouse and for a touch (*Search row* On hover or On click) | |
 | `themeTokens` | `--nlk-*` custom property → Fluent theme token, for example `--nlk-chip` → `colorBrandBackground2` | `src/lookupUi.ts` | Which colour of the app's theme each colour of the Lookup design takes (`applyTheme`, 4.17) | |
 | `tableGlyphs` | `account`, `contact`, `team` | `src/lookupUi.ts` | Tables that have a glyph of their own when their vector icon is missing; any other table gets the generic table glyph | |
 | `waitUntilPlaced` default | 3000 ms (checked every 50 ms) | `src/formBridge.ts` | How long a new record's control waits to be attached to the page | |
@@ -14016,8 +14234,8 @@ The limits, timings and fixed names worth knowing, with the file each is in (the
 | `NAME_PARTS` | `contact`, `systemuser` and `lead`: `firstname`, `middlename`, `lastname` | `src/namesCopy.ts` | The tables whose name Dataverse makes from other columns, and those columns: the names are never copied into them (`ownNameColumn`, 4.10) | The plug-in's `NameParts` must be the same |
 | `PUT_BACK_LIMIT` | 3 | `src/hostField.ts` | OnChange runs, in a row, for names put back over a value an OnChange saw (*Selection on the form* = Event, 4.14) | Stops a script that rewrites the column after each OnChange |
 | `PUT_BACK_WINDOW_MS` | 2000 | `src/hostField.ts` | A put-back within this time of the one before continues the row of `PUT_BACK_LIMIT`; after this time without one, the count starts again | A script whose rewrites put the names back further apart than this is answered each time, and so runs on |
-| `STYLE_ID` | `"ntnms-styles-v11"` | `src/styles.ts` | Id of the injected style sheet | Change it when the CSS changes (3.6) |
-| `STYLE_ID` | `"ntnms-lookup-styles-v8"` | `src/lookupStyles.ts` | Id of the Lookup design's injected style sheet | Raise it with every change of its CSS (3.6) |
+| `STYLE_ID` | `"ntnms-styles-v12"` | `src/styles.ts` | Id of the injected style sheet | Change it when the CSS changes (3.6) |
+| `STYLE_ID` | `"ntnms-lookup-styles-v10"` | `src/lookupStyles.ts` | Id of the Lookup design's injected style sheet | Raise it with every change of its CSS (3.6) |
 | `LANGUAGES` | French: 1036, 3084, 2060, 4108, 5132, 6156 | `src/strings.ts` | Language ids per translation; anything else is English | |
 | `FRENCH` | 1036, 3084, 2060, 4108, 5132, 6156 | `src/lookupStrings.ts` | Language ids that get the Lookup design's French texts; anything else is English | The same as the French ids of `LANGUAGES` |
 | `CONTROL`, `BUNDLE`, `VERSION` | `"KV.NToNMultiSelect"`, `"cc_KV.NToNMultiSelect/bundle.js"`, stamped version | `formloader/formloader.js` | What the form library loads | `VERSION` is written by `build.mjs` |
@@ -14031,8 +14249,8 @@ The limits, timings and fixed names worth knowing, with the file each is in (the
 | `ControlTag` | `"NToNMultiSelect\|"` | `plugin/NamesCopy/NamesCopyPlugin.cs` | What a tag of the control starts with | Must match `linkTag` in `relatedData.ts` |
 | `DeadlineKey` | `"NToNMultiSelect.NamesCopy.Deadline"` | `plugin/NamesCopy/NamesCopyPlugin.cs` | `SharedVariables` key of the deadline of a delete or rename operation | |
 | (prefix in `NotesKey`) | `"NToNMultiSelect.NamesCopy.Delete\|<table>\|<id>"` | `plugin/NamesCopy/NamesCopyPlugin.cs` | `SharedVariables` key of the host records Delete 1 of 2 notes for Delete 2 of 2 | |
-| `NameImage` | `"NToNMultiSelectName"` | `plugin/NamesCopy/NamesCopyPlugin.cs` | Alias of the name image: the name before the update, on the Update step after the update (8.11) | Must match `NAME_IMAGE` of the steps page |
-| `NameParts` | `contact`, `systemuser` and `lead`: `firstname`, `middlename`, `lastname` | `plugin/NamesCopy/NamesCopyPlugin.cs` | The tables whose name Dataverse makes, and the columns it makes it from: their Update step runs after the update, and no names are copied into those columns (8.7, 8.11) | Must match `NAME_PARTS` of the steps page, and `NAME_PARTS` in `namesCopy.ts` |
+| `NameImage` | `"NToNMultiSelectName"` | `plugin/NamesCopy/NamesCopyPlugin.cs` | Alias of the name image: the name before the update, on the Update step (8.11) | Must match `NAME_IMAGE` of the steps page |
+| `NameParts` | `contact`, `systemuser` and `lead`: `firstname`, `middlename`, `lastname` | `plugin/NamesCopy/NamesCopyPlugin.cs` | The tables whose name Dataverse makes, and the columns it makes it from: their Update step is filtered on them, and no names are copied into those columns (8.7, 8.11) | Must match `NAME_PARTS` of the steps page, and `NAME_PARTS` in `namesCopy.ts` |
 | `ControlName` | `".NToNMultiSelect"` | `plugin/NamesCopy/NamesCopyHelpers.cs` | The end of the control's name that the plug-in looks for in the form XML | Change it if you rename the class (10.1) |
 | `Separator` | `"; "` | `plugin/NamesCopy/NamesCopyHelpers.cs` | Between names in the host column | Must match `SEPARATOR` in `namesCopy.ts` |
 | `CommaSeparator` | `", "` | `plugin/NamesCopy/NamesCopyHelpers.cs` | Between names in a host column whose forms all say *Names separator* = Comma (8.5) | Must match `COMMA_SEPARATOR` in `namesCopy.ts` |
@@ -14046,9 +14264,9 @@ The limits, timings and fixed names worth knowing, with the file each is in (the
 | `MANAGED_NOTE` | `"The plug-in comes from a managed solution here: create the steps in development and deploy them with your solution."` | `plugin/steps-page/namescopysteps.html` | The note under the buttons where the page creates no steps (the plug-in from a managed solution, the page in no unmanaged solution), and what a Create forced there logs (8.17.7, 8.17.8) | |
 | `ADDED_KEY`, `CHOSEN_KEY` | `"NToNMultiSelect.steps.added." + location.host`, `"NToNMultiSelect.steps.solution." + location.host` | `plugin/steps-page/namescopysteps.html` | `localStorage` keys of the relationships added by hand and of the solution chosen for new steps (8.17.4, 8.17.8) | Kept in that browser, for that environment |
 | `PLUGIN_TYPE`, `CONTROL_NAME` | `"NToNMultiSelect.NamesCopy.NamesCopyPlugin"`, `".NToNMultiSelect"` | `plugin/steps-page/namescopysteps.html` | The plug-in type the page makes steps for; the end of the control's name it looks for in the form XML | `CONTROL_NAME` must match `ControlName` of the plug-in |
-| `KINDS` | Delete 1 of 2 (stage 10, rank 1), Delete 2 of 2 (stage 40, rank 1), Update (stage 20, rank 1000, name column; stage 40 for the tables of `NAME_PARTS`, `renameOf`) | `plugin/steps-page/namescopysteps.html` | The three steps of a linked table: message, stage, execution order (`rank`), label, description (and, for the Update step after the update, `descriptionAfter`) (8.17.7) | Must match the stages `ExecuteDelete` and `ExecuteUpdate` act on; the Update step's 1000 runs it after the table's own PreOperation steps (8.11) |
-| `NAME_PARTS` | `{ contact: "firstname,middlename,lastname", systemuser: "firstname,middlename,lastname", lead: "firstname,middlename,lastname" }` | `plugin/steps-page/namescopysteps.html` | The tables whose Update step runs after the update (stage 40), filtered on these columns, with the name image (8.17.7) | Must match `NameParts` of the plug-in |
-| `NAME_IMAGE` | `"NToNMultiSelectName"` | `plugin/steps-page/namescopysteps.html` | Name and alias of the name image the page gives that step, and looks for when it reads the steps (8.17.5, 8.17.7) | Must match `NameImage` of the plug-in |
+| `KINDS` | Delete 1 of 2 (stage 10, rank 1), Delete 2 of 2 (stage 40, rank 1), Update (stage 40, rank 1000, name column or the columns of `NAME_PARTS`, `renameColumns`) | `plugin/steps-page/namescopysteps.html` | The three steps of a linked table: message, stage, execution order (`rank`), label, description (and, for the tables of `NAME_PARTS`, `descriptionParts`) (8.17.7) | Must match the stages `ExecuteDelete` and `ExecuteUpdate` act on |
+| `NAME_PARTS` | `{ contact: "firstname,middlename,lastname", systemuser: "firstname,middlename,lastname", lead: "firstname,middlename,lastname" }` | `plugin/steps-page/namescopysteps.html` | The tables whose Update step is filtered on these columns instead of the name column (8.17.7) | Must match `NameParts` of the plug-in |
+| `NAME_IMAGE` | `"NToNMultiSelectName"` | `plugin/steps-page/namescopysteps.html` | Name and alias of the name image the page gives the Update step, and looks for when it reads the steps (8.17.5, 8.17.7) | Must match `NameImage` of the plug-in |
 | `STEP_NAMESPACE` | `"ebf70503-5125-409b-bb0c-02d5160925c8"` | `plugin/steps-page/namescopysteps.html` | Namespace of the name-based ids of the page's steps (8.17.6) | Changing it gives every table new step ids: the page then no longer finds the steps it made |
 
 ### A.3 Web API requests of the control
@@ -14110,10 +14328,10 @@ at all.
 | 5 | `RetrieveMetadataChanges`: the host table and the other table, with their primary id and name columns, ownership type and privileges, and the host columns (all properties) | `TableMetadata`, called by `WithTables` | With 4 |
 | 6 | `RetrieveMultiple` on `sdkmessagefilter`, linked to `sdkmessage`: at most one message filter of the message `RetrievePrincipalAccess` whose `primaryobjecttypecode` is the host table | `SupportsPrincipalAccess`, called by `LoadPlan` | With 4 and 5, once the relationship and both tables are found |
 | 7 | `RetrieveMetadataChanges`: the N:N relationships of the host tables (`SchemaName`, `Entity1LogicalName`, `Entity2LogicalName`) | `LoadRoutes` | Delete 1 of 2 or Update, after the forms were read again or checked |
-| 8 | `RetrieveMultiple` on the other table: the primary name column of the updated record | `ReadOther` | Update, once: before the update, when it sets the primary name column of a table whose names are copied; after the update (`contact`, `systemuser`, `lead`, with the name image), when it sets a column that name is made from |
+| 8 | `RetrieveMultiple` on the other table: the primary name column of the updated record | `ReadOther` | Update, once: when it sets the primary name column of a table whose names are copied (`contact`, `systemuser`, `lead`: a column that name is made from) |
 | 9 | `RetrieveMultiple` on the intersect table: the host ids linked to the deleted or renamed record, one page of 5,000 | `ReadHosts` | Delete 1 of 2, for each route of the deleted record's table, unless the operation's 30-second budget is already used up (8.10); Update, for each copy plan of the renamed record's table, once the name has changed, unless the operation's budget is already used up (8.11) |
 | 10 | `RetrieveMultiple` on the host table: the host columns of one record | `ReadRecord`, called by `Rebuild` | Twice for each record rebuilt |
-| 11 | `RetrieveMultiple` on the intersect table, joined to the other table for its primary name, in pages of 5,000 with the paging cookie | `ReadLinks`, called by `Rebuild` and `CopyIntoTarget` | Twice for each record rebuilt; once for a renamed record linked to itself, before the update (its copy goes into the update being saved, without a call of its own) |
+| 11 | `RetrieveMultiple` on the intersect table, joined to the other table for its primary name, in pages of 5,000 with the paging cookie | `ReadLinks`, called by `Rebuild` and `CopyIntoTarget` | Twice for each record rebuilt; once for a renamed record linked to itself with a step made before 1.2.2 (its copy goes into the update being saved, without a call of its own) |
 | 12 | `Update` of the host record: the host columns | `Rebuild` | Once for each record rebuilt, and a second time when links were saved meanwhile |
 | 13 | `RetrievePrincipalAccess` for the user the request runs for and the tagged record (a host table for which call 6 found a message filter), or else `RetrieveUserPrivilegeByPrivilegeName` for that user and the table's Write privilege (a host table owned by the organization) | `ControlMayWrite` | Associate or Disassociate carrying the control's tag, once for the tagged record when its host column has no column security; for any other host table, no call (8.8) |
 
@@ -14137,7 +14355,7 @@ at all.
 | **Dataverse** | The database behind model-driven apps. It stores data in tables (entities), with columns (attributes) and rows (records) |
 | **Design** | The setting (`design`) that chooses how the field looks and behaves: *Classic* (the default), like the native multi-select choice field, or *Lookup*, like the new native lookup (the Lookup design). Saving, the selection limit and every other setting work the same in both; *Checkboxes*, *Search row*, *Magnifier*, *+N*, *Table icons*, *List header* and the chip text settings apply to Lookup only (3.2.3) |
 | **Entity set name** | The plural name a table has in Web API addresses, for example `new_projects` |
-| **Execution order** | The order (`rank`) in which Dataverse runs the steps of one message and stage, lowest first. The steps page gives the Delete steps 1 and the Update step 1000, so that the Update step runs after the table's own PreOperation steps (8.11) |
+| **Execution order** | The order (`rank`) in which Dataverse runs the steps of one message and stage, lowest first. The steps page gives the Delete steps 1 and the Update step 1000 (8.11) |
 | **FetchXML** | Dataverse's XML query language. System views store their query as FetchXML |
 | **Field control** | A code component placed on one column of a form (`control-type="standard"`) |
 | **Filtering attributes** | The columns an Update step is limited to: Dataverse runs the step only for updates that set one of them. The Update step that the steps page creates uses the linked table's primary name column; for `contact`, `systemuser` and `lead`, the columns their name is made from (`firstname`, `middlename`, `lastname`, 8.17.7) |
@@ -14157,7 +14375,7 @@ at all.
 | **Metadata timestamp** | Dataverse's answer to the `RetrieveTimestamp` message, which moves whenever a table, a column or a relationship changes. The plug-in checks its cached copy plans with it (8.6, 8.7) |
 | **Model-driven app** | A Power Apps app built on Dataverse. Its forms, views and navigation are built from table metadata |
 | **N:N relationship** | A many-to-many relationship between two Dataverse tables: each record of one table can be linked to many records of the other, and the other way round |
-| **Name image** | The image of the name before the update that the steps page gives the Update step of `contact`, `systemuser` and `lead`: a pre-image of the `Target` with the table's primary name column (`fullname`), named and aliased `NToNMultiSelectName`. The plug-in compares it with the saved name (8.11, 8.17.7). An image is a copy of chosen columns of the record, before or after the operation, that Dataverse passes to a step |
+| **Name image** | The image of the name before the update that the steps page gives the Update step: a pre-image of the `Target` with the table's primary name column, named and aliased `NToNMultiSelectName`. The plug-in compares it with the saved name (8.11, 8.17.7). An image is a copy of chosen columns of the record, before or after the operation, that Dataverse passes to a step |
 | **Names copy plug-in** | The optional plug-in `NToNMultiSelect.NamesCopy` in the solution `NToNMultiSelectWithPlugin` (chapter 8) |
 | **Names separator** | The setting (`namesSeparator`) that joins the names in the host column, on the form and in the names copy, with "; " (Semicolon, the default) or ", " (Comma). Copies of the field open together use one separator, and the names copy plug-in one per host column over the published forms: the comma only when they all say Comma, the copies with *Copy names* deciding when there are any (4.10, 8.5) |
 | **Navigation property** | The name the Web API uses to reach the related rows of a record, for example `new_projects(<id>)/new_project_skill` |
@@ -14171,8 +14389,8 @@ at all.
 | **Plug-in step** | A registration that tells Dataverse to run a plug-in type for a message, a stage and a mode (synchronous or asynchronous), optionally for one table |
 | **Plug-in Trace Log** | The Dataverse table (`plugintracelog`) that stores the trace lines and exceptions of plug-ins (12.4) |
 | **Plugin Registration Tool** | Microsoft's tool to view and change plug-in registrations (12.5) |
-| **PostOperation** | The stage after the main operation, inside the transaction for synchronous steps; an exception rolls the operation back. The Update step of `contact`, `systemuser` and `lead` runs there, with the name image (8.11) |
-| **PreOperation** | The stage just before the main operation is saved, inside the transaction; an exception rolls the operation back. The Update step of most tables runs there, while the old name can still be read (8.11) |
+| **PostOperation** | The stage after the main operation, inside the transaction for synchronous steps; an exception rolls the operation back. The Update step runs there, with the name image (8.11) |
+| **PreOperation** | The stage just before the main operation is saved, inside the transaction; an exception rolls the operation back. The Update steps made before 1.2.2 run there (8.11) |
 | **PreValidation** | The stage before the main operation, before security checks, usually outside the database transaction |
 | **Public key token** | The 8-byte fingerprint of a strong name's public key, written as 16 hexadecimal digits |
 | **Publisher** | The owner of a solution's components |
@@ -14183,7 +14401,6 @@ at all.
 | **SharedVariables** | A property bag of the plug-in execution context that carries values between the steps of one request; the Web API's `tag` parameter arrives there |
 | **Solution** | The package that moves customizations between environments. This project has two: the solution without the plug-in (`NToNMultiSelect`), and the solution with the plug-in, its Associate and Disassociate steps and the steps page (`NToNMultiSelectWithPlugin`) |
 | **Stage** | The point in the operation at which a step runs: PreValidation (10), PreOperation (20), PostOperation (40) |
-| **Stage 40 Update step** | The Update step that the steps page makes for `contact`, `systemuser` and `lead`: after the update (PostOperation, stage 40) instead of before it, filtered on `firstname`, `middlename` and `lastname`, with the name image. Dataverse makes their name (`fullname`) from those columns, and no update can set it (8.2, 8.11) |
 | **Steps page** | The HTML web resource `kv_/NToNMultiSelect/namescopysteps.html` of `NToNMultiSelectWithPlugin`, opened by an administrator at the environment's address, that creates and removes the plug-in's Delete and Update steps for the linked tables (8.17). New steps go into the unmanaged solution the page is in, or `NToNMultiSelectTableSteps` where it is in none; where it is in none and the plug-in comes from a managed solution (test or production with the managed package), the page creates no steps (8.17.8) |
 | **Strong name** | A signature with a key pair that gives a .NET assembly a unique identity; Dataverse only registers strong-named plug-in assemblies |
 | **Subgrid** | A list of related records shown on a form, for example the skills of a project |

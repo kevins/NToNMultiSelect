@@ -35,7 +35,7 @@ const CSS = `
 .nlk-chip-del::before{content:"";position:absolute;inset-block:0;inset-inline:-2px 0}
 .nlk-btn{display:flex;align-items:center;justify-content:center;flex:none;height:32px;padding:0 6px;border:0;border-radius:4px;background:transparent;color:var(--nlk-fg3,#616161);font:inherit;cursor:pointer}
 .nlk-plus{align-self:center;color:var(--nlk-fg,#242424)}
-.nlk-plus label{cursor:pointer}
+.nlk-plus>*{pointer-events:none}
 .nlk-plus.nlk-end{align-self:flex-end}
 .nlk-btn:hover,.nlk-chip-del:hover{color:var(--nlk-brand,#0f6cbd)}
 .nlk-btn:active,.nlk-chip-del:active{color:var(--nlk-brand-pressed,#115ea3)}
@@ -62,9 +62,10 @@ const CSS = `
 .nlk-g.nlk-x.nlk-font{font-size:10px;font-weight:700;line-height:10px}
 .nlk-img img{display:block;width:14px;height:14px}
 
-.nlk-pop{position:fixed;inset:auto;z-index:1000;display:flex;flex-direction:column;height:auto;margin:0;margin-top:1px;border:0;padding:0;overflow-x:hidden;overflow-y:auto;background:var(--nlk-surface,#fff);color:var(--nlk-fg,#242424);border-radius:4px;box-shadow:0 0 2px var(--nlk-shadow-ambient,rgba(0,0,0,.12)),0 8px 16px var(--nlk-shadow-key,rgba(0,0,0,.14));font-size:14px;line-height:20px;text-align:start}
+.nlk-pop{position:fixed;inset:auto;z-index:1000;display:flex;flex-direction:column;height:auto;margin:0;margin-top:1px;border:0;padding:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:var(--nlk-surface,#fff);color:var(--nlk-fg,#242424);border-radius:4px;box-shadow:0 0 2px var(--nlk-shadow-ambient,rgba(0,0,0,.12)),0 8px 16px var(--nlk-shadow-key,rgba(0,0,0,.14));font-size:14px;line-height:20px;text-align:start}
 .nlk-head{display:flex;flex:none;flex-wrap:wrap;min-height:32px;margin:4px;border-radius:4px;background:var(--nlk-head,#fafafa)}
 .nlk-head-text{display:flex;align-items:center;min-width:0;padding-inline-start:8px;color:var(--nlk-fg,#242424);font-size:14px;line-height:16px;cursor:default}
+.nlk-head-clip{display:-webkit-box;min-width:0;overflow:hidden;overflow-wrap:anywhere;line-height:20px;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .nlk-head-note{display:flex;align-items:center;min-width:0;margin-inline-start:auto;padding:0 8px;color:var(--nlk-fg3,#616161);font-size:12px;line-height:16px;white-space:nowrap;cursor:default}
 .nlk-results{display:flex;flex-direction:column;overflow:auto;background:var(--nlk-surface,#fff)}
 .nlk-head[hidden]+.nlk-results{padding-top:4px}
@@ -98,7 +99,7 @@ const CSS = `
 .nlk-row[aria-disabled="true"] .nlk-row-icon,.nlk-row[aria-disabled="true"] .nlk-row-info>span{color:var(--nlk-disabled,#bdbdbd)}
 .nlk-row[aria-disabled="true"] .nlk-cb{border-color:var(--nlk-stroke-disabled,#e0e0e0)}
 .nlk-row[aria-disabled="true"] .nlk-cb .nlk-tick{opacity:0}
-.nlk-msg{padding:8px;color:var(--nlk-fg,#242424);font-size:14px;line-height:32px;cursor:default}
+.nlk-msg{padding:8px;color:var(--nlk-fg,#242424);font-size:14px;line-height:32px;overflow-wrap:anywhere;cursor:default}
 .nlk-list>.nlk-msg{padding:0 8px;line-height:32px}
 .nlk-foot{display:flex;justify-content:space-between;flex:none;box-sizing:border-box;min-height:43px;margin:0;padding:8px 10px;border-top:1px solid var(--nlk-stroke,#d1d1d1);list-style:none;background:var(--nlk-surface,#fff)}
 .nlk-cmd{display:flex;align-items:center;min-height:26px;overflow:hidden;padding:0;border:0;border-radius:4px;background:transparent;color:var(--nlk-fg,#242424);font-size:12px;line-height:24px;text-decoration:none;cursor:pointer;transition:background-color 50ms}
@@ -112,9 +113,13 @@ const CSS = `
 .nlk-load.nlk-hidden{display:none}
 .nlk-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;white-space:nowrap;clip-path:inset(50%)}
 .nlk-note{display:flex;align-items:flex-start;gap:8px;padding-top:2px;color:var(--nlk-error,#bc2f32);font-size:12px;line-height:16px}
+.nlk-note>span{min-width:0;overflow-wrap:anywhere}
 .nlk .nlk-dismiss{flex:none;margin-inline-start:auto;padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 .nlk-dismiss:focus-visible{border-radius:2px;outline:2px solid var(--nlk-focus,#000)}
 .nlk-caption{padding-top:2px;color:var(--nlk-fg3,#616161);font-size:12px;line-height:16px}
+
+/* On paper, the values as at rest: the search row stays while the window is without the focus, which the print dialog takes. */
+@media print{.nlk-on-hover .nlk-inputrow,.nlk-on-click .nlk-inputrow{display:none}}
 
 @media (prefers-reduced-motion:reduce){.nlk *,.nlk *::after,.nlk-pop *{transition:none!important}}
 
@@ -134,7 +139,7 @@ const CSS = `
 `;
 
 /** Raise with every change of the CSS: a page that already holds an older copy's sheet would keep it (see ensureLookupStyles). */
-const STYLE_ID = "ntnms-lookup-styles-v8";
+const STYLE_ID = "ntnms-lookup-styles-v10";
 
 export function ensureLookupStyles(doc: Document = document): void {
     if (doc.getElementById(STYLE_ID)) {

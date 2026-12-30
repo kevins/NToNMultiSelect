@@ -9,7 +9,7 @@ import { COMMA_SEPARATOR, CopyWriter, NamesCopy, SEPARATOR, namesCopyFor, namesT
 import { CLIENT_MODE_LIMIT, ListColumnsSetting, OptionsQuery, RelatedData, SERVER_PAGE_SIZE, isSearchable, linkTag } from "./src/relatedData";
 import { isOwnPlaceholder, Strings, stringsFor } from "./src/strings";
 import { LinkChange, SyncEngine } from "./src/syncEngine";
-import { searchKey } from "./src/text";
+import { searchKey, withoutDescription } from "./src/text";
 import { Item, OptionsMode, RelationshipInfo, compareItems, isGuid, normalizeId } from "./src/types";
 import { ControlView, MultiSelectView, OptionsStatus, ViewCallbacks } from "./src/view";
 
@@ -531,20 +531,21 @@ function chipSeparatorOf(raw: unknown, brackets: boolean): string {
 
 /**
  * "Design": null for Classic (the default, the native multi-select choice look), or the Lookup design's own settings:
- * Checkboxes (Off by default, as in the native lookup), Search row (Always), Magnifier (With the search
- * row; 1: always, in the bottom corner), +N (On), Table icons (Show), List header (empty: the table's plural name;
- * "label", in any case: the label of the field on the form, in the user's language; other text instead of it; "blank",
- * in any case: the header without any text, the count of the records selected staying with checkboxes; "none", in any
- * case: no header at all), from Show + New button, whether the list keeps the strip at its bottom when it has no
- * command in it (2: it doesn't), and the chip text (Chip text columns, format and separator: the chips only, never the
- * names copied into the host column).
+ * Checkboxes (Off by default, as in the native lookup), Search row (Always), Magnifier (With the search row; 1: always,
+ * in the bottom corner), +N (On), Table icons (Show), List header (empty: the table's plural name; "label", in any
+ * case: the label of the field on the form, in the user's language; "label and tooltip", in any case: that label and
+ * the column's description; other text instead of it; "blank", in any case: the header without any text, the count of
+ * the records selected staying with checkboxes; "none", in any case: no header at all), from Show + New button, whether
+ * the list keeps the strip at its bottom when it has no command in it (2: it doesn't), and the chip text (Chip text
+ * columns, format and separator: the chips only, never the names copied into the host column).
  */
 function readDesign(p: DesignParameters, theme: object | undefined): LookupDesignSettings | null {
     if (String(p.design?.raw ?? "0") !== "1") return null;
     const header = typeof p.listHeader?.raw === "string" ? p.listHeader.raw.trim() : "";
     const noHeader = header.toLowerCase() === "none";
     const blankHeader = header.toLowerCase() === "blank";
-    const labelHeader = header.toLowerCase() === "label";
+    const tooltipHeader = header.toLowerCase() === "label and tooltip";
+    const labelHeader = tooltipHeader || header.toLowerCase() === "label";
     const chipBrackets = String(p.chipFormat?.raw ?? "0") === "1";
     return {
         chipColumns: chipColumnsOf(p.chipColumns?.raw),
@@ -559,6 +560,7 @@ function readDesign(p: DesignParameters, theme: object | undefined): LookupDesig
         hideHeader: noHeader,
         blankHeader,
         labelHeader,
+        tooltipHeader,
         hideEmptyFoot: String(p.allowCreate?.raw ?? "0") === "2",
         theme,
     };
@@ -658,6 +660,10 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
 
     // Feedback.
     private error: string | null = null;
+    /** The changes the message under the field says failed, by id: it goes once they are saved after all (see dropSettledError). */
+    private failedChanges: { message: string; changes: Map<string, LinkChange> } | null = null;
+    /** The message that the names couldn't be copied: it goes once they are (see startCopy). */
+    private copyError: string | null = null;
     private batchErrors = 0;
     private batchFirstError = "";
     /** A write of the current batch failed in a way that may still have saved it (see mayHaveSaved). */
@@ -751,8 +757,12 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             this.echoesLeft--;
             return;
         }
+        if (!this.readOnly()) this.gridChanges++;
         this.scheduleResync();
     };
+    /** Changes subgrids reported while the field could be edited, and how many of them a read of the saved links has seen. */
+    private gridChanges = 0;
+    private gridChangesRead = 0;
     private readonly onOnline = (): void => {
         this.offline = isOffline(this.context);
         if (this.initGaveUp) {
@@ -1224,6 +1234,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const engine = this.engine;
         const bridge = this.bridge;
         const copy = this.copy;
+        void this.finishGridChange();
         this.engine = null;
         this.bridge = null;
         // A copy that is still on its way reports a failure in an app notification from now on (see onCopyFailed).
@@ -1270,7 +1281,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             detached.set(engine, {
                 key,
                 bridge,
-                label: this.context.mode.label || this.t.relatedRecords,
+                label: this.formLabel(),
                 t: this.t,
                 failures: 0,
                 firstError: "",
@@ -1319,6 +1330,27 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         };
         byKey.set(key, orphan);
         orphanOf.set(engine, orphan);
+    }
+
+    /**
+     * The record is left before a change a subgrid reported was read (see scheduleResync): the saved links are read once
+     * more, and their names copied when they aren't the links this field knew. A subgrid that only loaded writes nothing.
+     */
+    private async finishGridChange(): Promise<void> {
+        const due = this.gridChanges > this.gridChangesRead;
+        this.gridChangesRead = this.gridChanges;
+        const engine = this.engine;
+        const data = this.data;
+        const recordId = engine?.getRecordId();
+        if (!due || !engine || !data || !recordId || !this.selectedLoaded || !this.copiesNames()) return;
+        const copy = this.copy ?? this.startCopy(recordId, this.recordKey(recordId), data);
+        if (!copy) return;
+        try {
+            const items = await data.loadSelected(recordId);
+            if (!sameIdSet(engine.confirmedItems(), items)) copy.names.refresh(copy.writer);
+        } catch (error) {
+            console.error(`[${CONTROL_NAME}] reading the links after a change in a subgrid failed`, error);
+        }
     }
 
     /** Relationship plus host column, so two controls for the same relationship on one form never mix their picks. */
@@ -1396,6 +1428,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             await engine.whenIdle();
             const version = engine.version;
             const marks = this.staleMarks;
+            const gridChanges = this.gridChanges;
             const begun = ++this.readsBegun;
             waiting = false;
             this.readsWaiting--;
@@ -1412,9 +1445,10 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
                 this.scheduleResync();
                 return true;
             }
-            const before = engine.selected();
+            const before = engine.confirmedItems();
             engine.setConfirmed(items);
             this.readsDone++;
+            this.gridChangesRead = Math.max(this.gridChangesRead, gridChanges);
             this.lastReadBegun = Math.max(this.lastReadBegun, begun);
             this.relinkTakenBack(engine, begun);
             // Read once the other instances' writes were done, and none of them has changed the links since.
@@ -1425,8 +1459,10 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             // Links changed elsewhere (a subgrid, another tab or user): a read-only field shows them but leaves the host
             // column alone, as its user can't edit it (the names copy plug-in, or the next change where the field can be
             // edited, copies them). Its own changes still finish with their copy (see onSettled).
-            if (isResync && !this.readOnly() && !sameIdSet(before, engine.selected())) {
-                this.updateSummary();
+            // Compared as saved, not as shown: with With the record, the field can show the same change already, still
+            // waiting for the save.
+            if (isResync && !this.readOnly() && !sameIdSet(before, items)) {
+                this.updateSummary(engine.hasHeldChanges());
             }
             this.render();
             return true;
@@ -1550,7 +1586,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             detached.set(engine, {
                 key,
                 bridge,
-                label: this.context.mode.label || this.t.relatedRecords,
+                label: this.formLabel(),
                 t: this.t,
                 failures: 0,
                 firstError: "",
@@ -1581,6 +1617,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             return mayHaveSaved(error);
         }
         if (mayHaveSaved(error)) this.batchUnknown = true;
+        const failed = this.batchErrors === 0 ? new Map<string, LinkChange>() : this.failedChanges?.changes;
         this.batchErrors += 1 + dropped;
         if (this.batchErrors === 1) {
             this.batchFirstError = reason;
@@ -1589,6 +1626,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             if (this.batchErrors === 1 + dropped) this.batchFirstError = reason;
             this.error = `${this.t.manyFailed(this.batchErrors)} ${this.batchFirstError}`;
         }
+        // Changes dropped with it are never sent: the message stays.
+        this.failedChanges = failed && !dropped ? { message: this.error, changes: failed.set(item.id, operation) } : null;
         this.render();
         return mayHaveSaved(error);
     }
@@ -1609,11 +1648,25 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             return;
         }
         const reason = friendlyError(error, this.t, "read");
+        const failed = this.batchErrors === 0 ? new Map<string, LinkChange>() : this.failedChanges?.changes;
         if (this.batchErrors === 0) this.batchFirstError = reason;
         this.batchErrors += changes.length;
         const [{ item, change }] = changes;
         this.error = this.batchErrors === 1 ? `${change === "add" ? this.t.addFailed(item.name) : this.t.removeFailed(item.name)} ${reason}` : `${this.t.manyFailed(this.batchErrors)} ${this.batchFirstError}`;
+        for (const failure of changes) failed?.set(failure.item.id, failure.change);
+        this.failedChanges = failed ? { message: this.error, changes: failed } : null;
         this.render();
+    }
+
+    /**
+     * The message about changes that failed goes once all of them are saved after all: written by the record's next save
+     * (With the record), or found saved by a read (the server had saved a change in spite of the error).
+     */
+    private dropSettledError(engine: SyncEngine): void {
+        const failed = this.failedChanges;
+        if (!failed || ![...failed.changes].every(([id, change]) => engine.isConfirmed(id) === (change === "add"))) return;
+        this.failedChanges = null;
+        if (this.error === failed.message) this.error = null;
     }
 
     private onSettled(engine: SyncEngine, changed: boolean): void {
@@ -1622,6 +1675,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             if (away) this.finishDetached(engine, away, changed);
             return;
         }
+        this.dropSettledError(engine);
         const hadErrors = this.batchErrors > 0;
         const unknown = this.batchUnknown;
         const markedPeers = this.markedPeers;
@@ -1878,7 +1932,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             return null;
         }
         if (!data) return null;
-        const label = this.context.mode.label || this.t.relatedRecords;
+        const label = this.formLabel();
         const t = this.t;
         const separator = () => this.namesSeparator();
         const copy: HostCopy = {
@@ -1891,6 +1945,12 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
                 },
                 write: (value, version) => trackCopy(data.updateRecord(recordId, host, value, version)),
                 onError: (error, step) => this.onCopyFailed(copy, error, label, t, step),
+                onRight: () => {
+                    if (copy !== this.copy || this.copyError === null) return;
+                    if (this.error === this.copyError) this.error = null;
+                    this.copyError = null;
+                    this.render();
+                },
                 // A quiet read (a check of names the record's save stored) doesn't keep the page from closing (see
                 // installUnloadGuard): the save stored the names, so nothing is lost if the page goes meanwhile.
                 readHostAndLinks: async (quiet) => {
@@ -1925,6 +1985,12 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         if (!sameIds(before, engine.selected())) this.render();
     }
 
+    /** The field's label as the form shows it, in the user's language. */
+    private formLabel(): string {
+        const host = this.context.parameters.value as unknown as { attributes?: { Description?: string } } | undefined;
+        return withoutDescription(this.context.mode.label ?? "", host?.attributes?.Description) || this.t.relatedRecords;
+    }
+
     /**
      * A failed copy leaves the links as they are. It is explained under the field or, once the control has moved on
      * (the record was closed, or the control shows another one), in an app notification.
@@ -1934,6 +2000,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
         const message = t.copyFailed(label, friendlyError(error, t, step === "read" ? "read" : "update"));
         if (copy === this.copy && !this.destroyed) {
             this.error = message;
+            this.copyError = message;
             this.render();
         } else {
             notifyApp(message);
@@ -2714,7 +2781,8 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
                 return;
             }
         }
-        this.error = null;
+        // The message that the names can't be saved stays until they are, rather than come back after every change.
+        if (this.error !== this.copyError) this.error = null;
         // A value picked again and taken away again isn't linked again (see relinkTakenBack).
         if (!select) for (const item of items) this.takenBack.delete(item.id);
         const send = select ? this.takeBack(items) : this.holdBackLast(engine, items);
@@ -3367,6 +3435,7 @@ export class NToNMultiSelect implements ComponentFramework.StandardControl<IInpu
             ready: !!engine && this.selectedLoaded,
             disabled: this.readOnly() || this.saveFirst || this.offline,
             label: mode.label || t.relatedRecords,
+            formLabel: this.formLabel(),
             placeholder: config?.placeholder ?? t.placeholder,
             lookForPlaceholder: config?.lookForPlaceholder ?? false,
             error: this.error,

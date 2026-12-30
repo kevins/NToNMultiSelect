@@ -50,6 +50,8 @@ export interface CopyWriter {
     write(value: string | null, version?: string): Promise<void>;
     /** `step`: whether reading the saved links (see readSaved, readHostAndLinks) or writing the column failed. */
     onError(error: unknown, step: "read" | "write"): void;
+    /** The column holds the names of the saved links: just written, or found right. */
+    onRight?(): void;
     /**
      * The records linked to the record now, as saved on the server (those the user can read). When the writer has it,
      * the copy writes their names rather than the page's (see NamesCopy.namesToWrite).
@@ -178,10 +180,14 @@ export class NamesCopy {
                     continue;
                 }
                 if (host) this.saved = host.value;
-                if (value === this.saved) continue;
+                if (value === this.saved) {
+                    writer.onRight?.();
+                    continue;
+                }
                 try {
                     await (host ? writer.write(value, host.version) : writer.write(value));
                     this.saved = value;
+                    writer.onRight?.();
                 } catch (error) {
                     if (error instanceof DataverseError && error.status === 412 && ++conflicts <= MAX_CONFLICTS) {
                         // Changed meanwhile: read the record and its links again, and write what they say now.

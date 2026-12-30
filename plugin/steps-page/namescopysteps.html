@@ -12,9 +12,9 @@
   It finds the N:N relationships whose names are copied (the control's settings on the active forms, read
   with the rules of the plug-in) and relationships typed by hand, works out their linked tables (the side
   whose names are copied), and creates, for each linked table, the plug-in's Delete steps and Update step
-  limited to that table (the Update step only for its primary name column; for contact, systemuser and lead,
-  whose full name Dataverse makes from the first, middle and last names, only for those, after the update,
-  with an image of the name before it; none for a table whose name no update can set, see renameOf).
+  limited to that table (the Update step runs after the update, with an image of the name before it, only for the
+  table's primary name column; for contact, systemuser and lead, whose full name Dataverse makes from the first,
+  middle and last names, only for those; none for a table whose name no update can set, see renameColumns).
   Dataverse then calls them only for deletes and renames of that table, instead of for every delete and
   update in the environment. A new step goes into one solution: the unmanaged solution this page is in
   (normally the solution with the plug-in; when the page is in several, the one chosen on the page),
@@ -129,23 +129,23 @@
   // Solutions that hold every unmanaged component.
   const SYSTEM_SOLUTIONS = ["active", "default", "basic"];
   // The steps this page creates for each linked table: the message and stage each part of the plug-in expects, and
-  // the execution order (rank) among the steps of that message and stage. The Update step copies the name the update
-  // holds when it runs: it runs after the table's own PreOperation steps (most keep rank 1), which may still change it.
-  // Where Dataverse makes the name itself, the Update step runs after the update instead (see renameOf).
+  // the execution order (rank) among the steps of that message and stage. The Update step runs after the update, with
+  // an image of the name before it (NAME_IMAGE): when one request renames several records, all of them are saved by
+  // then, so the copies get every new name.
   const KINDS = [
     { key: "find", message: "Delete", stage: 10, rank: 1, label: "Delete 1 of 2 (find linked records)",
       description: "Before a delete of this table, notes the records whose names column holds the name of the record being deleted. Works with step 2 of 2: keep both or neither." },
     { key: "rebuild", message: "Delete", stage: 40, rank: 1, label: "Delete 2 of 2 (update their names)",
       description: "After a delete of this table, writes the names columns of the records step 1 of 2 noted, without the deleted name. Works with step 1 of 2: keep both or neither." },
-    { key: "rename", message: "Update", stage: 20, rank: 1000, label: "Update (follow renames)", filtered: true,
-      description: "Before an update of this table that sets its name, compares the saved name with the new one; when it changes, writes the new name into the names columns of the records linked to it.",
-      descriptionAfter: "After an update of this table that sets a column its name is made from, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the names columns of the records linked to it." },
+    { key: "rename", message: "Update", stage: 40, rank: 1000, label: "Update (follow renames)", filtered: true,
+      description: "After an update of this table that sets its name, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the names columns of the records linked to it.",
+      descriptionParts: "After an update of this table that sets a column its name is made from, compares the name before it (the step's image) with the saved one; when it changed, writes the new name into the names columns of the records linked to it." },
   ];
   // The tables whose name Dataverse makes from other columns (fullname, which no update can set), and those columns: a
-  // rename sets one of them. Their Update step runs after the update (stage 40), only for those columns, with an image
-  // of the name before it under this alias, which the plug-in looks for (NamesCopyPlugin.NameImage). The plug-in copies
-  // no names into those columns (NamesCopyPlugin.NameParts, the same list), so that its own writes never run the step.
+  // rename sets one of them, and their Update step runs only for those. The plug-in copies no names into those columns
+  // (NamesCopyPlugin.NameParts, the same list), so that its own writes never run the step.
   const NAME_PARTS = { contact: "firstname,middlename,lastname", systemuser: "firstname,middlename,lastname", lead: "firstname,middlename,lastname" };
+  // The alias of the Update step's image of the name, which the plug-in looks for (NamesCopyPlugin.NameImage).
   const NAME_IMAGE = "NToNMultiSelectName";
   const byKey = (key) => KINDS.find((k) => k.key === key);
   // The Delete pair is created in this order (a lone Delete 2 of 2 finds nothing to do; a lone Delete 1 of 2 would
@@ -160,7 +160,7 @@
   const $ = (id) => document.getElementById(id);
   const state = {
     pluginTypeId: null, assemblyId: null, relationships: [], added: [], n2n: null, tables: new Map(), steps: [], ids: new Map(),
-    // The images of the name before the update (alias NAME_IMAGE), by the id of their step (see renameOf).
+    // The images of the name before the update (alias NAME_IMAGE), by the id of their step.
     images: new Map(),
     // The unmanaged solutions this page is in ({ uniqueName, id, plugin: whether it also holds the plug-in }), the one
     // chosen of them, NToNMultiSelectTableSteps ({ id, managed }, null when it is not there), the solution new steps go
@@ -334,7 +334,7 @@
   async function tableInfo(table) {
     if (!state.tables.has(table)) {
       const t = await api("GET", "EntityDefinitions(LogicalName=" + quote(table) + ")?$select=LogicalName,PrimaryNameAttribute,DisplayName", undefined, { allow404: true });
-      // Whether an update can set the name column (see renameOf): not when Dataverse makes it from other columns.
+      // Whether an update can set the name column (see renameColumns): not when Dataverse makes it from other columns.
       const name = t && t.PrimaryNameAttribute
         ? await api("GET", "EntityDefinitions(LogicalName=" + quote(table) + ")/Attributes(LogicalName=" + quote(t.PrimaryNameAttribute) + ")?$select=IsValidForUpdate", undefined, { allow404: true })
         : null;
@@ -350,17 +350,14 @@
   }
 
   /**
-   * How the Update step of a table follows renames: before the update (stage 20), only when it sets the table's name
-   * column, which is how most tables are renamed. Dataverse makes the name of contact, systemuser and lead (fullname)
-   * from firstname, middlename and lastname, and no update can set it: their step runs after the update (stage 40),
-   * only when one of those is set, with an image of the name before it (NAME_IMAGE), so that the plug-in can compare
-   * it with the saved one. Null where no update can set the name and it is none of those tables: no step can follow
-   * its renames, so none is made. A table that wasn't found or has no name column keeps the first settings.
+   * The columns an update sets to rename a record of the table, which its Update step is limited to: the table's name
+   * column, or, where no update can set that (Dataverse makes the name of contact, systemuser and lead from other
+   * columns), the columns it is made from. Null where no update can set the name and it is none of those tables: no
+   * step can follow its renames, so none is made. "" for a table that wasn't found or has no name column.
    */
-  function renameOf(info) {
-    if (!info || !info.nameColumn || info.nameUpdatable) return { stage: 20, filter: (info && info.nameColumn) || "", image: false };
-    const parts = NAME_PARTS[info.logicalName];
-    return parts ? { stage: 40, filter: parts, image: true } : null;
+  function renameColumns(info) {
+    if (!info || !info.nameColumn) return "";
+    return info.nameUpdatable ? info.nameColumn : NAME_PARTS[info.logicalName] || null;
   }
 
   /** Comma-separated columns (filtering attributes, image attributes) in one order: Dataverse may keep another. */
@@ -391,7 +388,7 @@
 
   /**
    * The plug-in's steps and the solutions each step of a table is in (as you see them in the maker portal), the images
-   * of the name the Update steps have (see renameOf), the solutions that contain the plug-in assembly (whether one is
+   * of the name the Update steps have, the solutions that contain the plug-in assembly (whether one is
    * managed, and the publisher of one), and the solutions new steps can go into: the unmanaged solutions this page is
    * in, otherwise NToNMultiSelectTableSteps (made when a new step needs it). The page never moves a step from one
    * solution to another: you do that yourself. Everything is read first and kept only when all of it could be read.
@@ -408,7 +405,7 @@
       }
       stepSolutions.set(step.sdkmessageprocessingstepid, names.sort());
     }
-    // The images of the name before the update (see renameOf), by step.
+    // The images of the name before the update, by step.
     const images = new Map();
     for (const image of await all("sdkmessageprocessingstepimages?$select=sdkmessageprocessingstepimageid,entityalias,imagetype,messagepropertyname,attributes,_sdkmessageprocessingstepid_value&$filter=entityalias eq " + quote(NAME_IMAGE))) {
       const step = image._sdkmessageprocessingstepid_value;
@@ -573,27 +570,27 @@
 
   /**
    * The state of one step of this page: missing, on, off, managed, on another message (changed with another tool:
-   * Create can't correct that, see wrongMessages), or with other settings than this page gives it (for the Update step
-   * of contact, systemuser and lead, also without the image of the name before the update, see renameOf). Where no
-   * step can follow a table's renames (see renameOf), its Update step is not made, and one made before never runs.
+   * Create can't correct that, see wrongMessages), or with other settings than this page gives it (for the Update step,
+   * also without the image of the name before the update). Where no step can follow a table's renames (see
+   * renameColumns), its Update step is not made, and one made before never runs.
    */
   async function stepState(table, kind, info, tableManaged) {
     const step = stepById(await idOf(table, kind));
-    const rename = kind.filtered ? renameOf(info) : null;
-    const never = kind.filtered && !rename;
+    const columns = kind.filtered ? renameColumns(info) : "";
+    const never = columns === null;
     if (!step) return never ? { text: "Renames can't be followed", css: "error", detail: "No update can set " + info.nameColumn + "." } : { text: "Missing", css: "muted" };
     const message = step.sdkmessageid && step.sdkmessageid.name;
-    const same = !never && step.stage === (rename ? rename.stage : kind.stage) && step.mode === 0 && message === kind.message &&
+    const same = !never && step.stage === kind.stage && step.mode === 0 && message === kind.message &&
       step.sdkmessagefilterid && step.sdkmessagefilterid.primaryobjecttypecode === table &&
-      columnSet(step.filteringattributes) === columnSet(rename ? rename.filter : "") &&
-      (!rename || !rename.image || (state.images.get(step.sdkmessageprocessingstepid) || []).some((image) => isNameImage(image, info.nameColumn))) &&
+      columnSet(step.filteringattributes) === columnSet(columns) &&
+      (!columns || (state.images.get(step.sdkmessageprocessingstepid) || []).some((image) => isNameImage(image, info.nameColumn))) &&
       // A lower execution order than the page's (a step made before the page set it): Create raises it. Not where Create
       // can't change the step (Create is off here, or a step of the table is managed: Create skips the table): that is
       // done in development.
       (createBlocked() || tableManaged || typeof step.rank !== "number" || step.rank >= kind.rank);
     let text = message !== kind.message ? "On " + message + ", not " + kind.message + ": Remove, then Create" :
       never ? "Never runs: Remove, then Create" :
-      !same ? "Other settings: Create updates it" : step.statecode === 0 ? "On" : "Off";
+      !same ? "Other settings" + (createBlocked() || tableManaged ? "" : ": Create updates it") : step.statecode === 0 ? "On" : "Off";
     let css = !same ? "error" : step.statecode === 0 ? "ok" : "muted";
     // Where the step is, wherever it was moved (it is found by its id). A step in no solution (its adding failed) is
     // the only one Create puts into a solution (not of a table Create skips: a step of it is managed; nor one Create
@@ -834,7 +831,8 @@
     if (!confirm(question)) return log("Cancelled.");
     await run(async () => {
       // 1. Everything a table needs is checked before anything is written: a table that cannot have all its steps gets
-      // none. Its steps are all three, or the two Delete steps where no step can follow its renames (see renameOf).
+      // none. Its steps are all three, or the two Delete steps where no step can follow its renames (see
+      // renameColumns).
       const plans = [];
       for (const table of tables) {
         const info = await tableInfo(table);
@@ -842,7 +840,7 @@
           log(table + ": skipped, the table has no primary name column, so no names of it can be copied.", "error");
           continue;
         }
-        const kinds = CREATE_ORDER.filter((kind) => !kind.filtered || renameOf(info));
+        const kinds = CREATE_ORDER.filter((kind) => !kind.filtered || renameColumns(info));
         const filters = { Delete: await filterOf("Delete", table) };
         if (kinds.some((kind) => kind.message === "Update")) filters.Update = await filterOf("Update", table);
         const problem = filters.Delete.error || (filters.Update && filters.Update.error);
@@ -912,17 +910,17 @@
 
   async function writeStep(plan, kind) {
     const id = await idOf(plan.table, kind);
-    // The Update step's stage, filter and image follow the table's name (see renameOf).
-    const rename = kind.filtered ? renameOf(plan.info) : null;
+    // The Update step is limited to the columns that rename a record of the table (see renameColumns).
+    const columns = kind.filtered ? renameColumns(plan.info) : null;
     const fields = {
       name: "N:N Multi-Select names copy: " + kind.label + " for " + plan.table,
-      description: rename && rename.image ? kind.descriptionAfter : kind.description,
-      stage: rename ? rename.stage : kind.stage,
+      description: columns && columns !== plan.info.nameColumn ? kind.descriptionParts : kind.description,
+      stage: kind.stage,
       mode: 0,
       rank: kind.rank,
       supporteddeployment: 0,
       asyncautodelete: false,
-      filteringattributes: rename ? rename.filter : null,
+      filteringattributes: columns,
       "sdkmessagefilterid@odata.bind": "/sdkmessagefilters(" + plan.filters[kind.message].id + ")",
     };
     const existing = await api("GET", "sdkmessageprocessingsteps(" + id + ")?$select=statecode,ismanaged,rank,_plugintypeid_value&$expand=sdkmessageid($select=name)", undefined, { allow404: true });
@@ -948,6 +946,9 @@
     if (existing && typeof existing.rank === "number" && existing.rank >= kind.rank) delete fields.rank;
     let what;
     if (existing) {
+      // The image first: a step after the update without one follows no rename, and one made before the update by an
+      // earlier version of this page doesn't look at it.
+      if (columns) await writeImage(plan, kind, id);
       await api("PATCH", "sdkmessageprocessingsteps(" + id + ")", fields);
       what = "updated";
       if (existing.statecode !== 0) {
@@ -962,9 +963,9 @@
       }, fields));
       what = "created";
     }
-    log(plan.table + ": " + kind.label + " " + what + (rename ? ", only when " + columnsText(rename.filter) + " changes" : "") + ".", "ok");
-    // The image of the name before the update, before the step goes into a solution (see below).
-    if (rename && rename.image) await writeImage(plan, kind, id);
+    log(plan.table + ": " + kind.label + " " + what + (columns ? ", only when " + columnsText(columns) + " changes" : "") + ".", "ok");
+    // The image of a new Update step, before the step goes into a solution (see below).
+    if (!existing && columns) await writeImage(plan, kind, id);
     // A new step goes into the solution this page is in (the chosen one when it is in several), or
     // NToNMultiSelectTableSteps where it is in none. A step that already exists stays in the solutions it is in (you
     // move steps yourself); only one in no solution at all (its adding failed before) is added. Nothing is ever taken
@@ -983,7 +984,7 @@
   }
 
   /**
-   * The image of the name before the update on the Update step `stepId` (see renameOf): made with this page's id for it
+   * The image of the name before the update on the Update step `stepId`: made with this page's id for it
    * (a name-based UUID, as the steps' ids), or set back to this page's settings when they were changed. An image of the
    * step is this one by that id, or by its alias. Removing the step removes its images with it.
    */

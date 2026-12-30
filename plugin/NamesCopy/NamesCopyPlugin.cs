@@ -23,10 +23,10 @@ namespace NToNMultiSelect.NamesCopy
     /// all active forms, which are cached (see FromCache): it returns at once unless a form has the control on this
     /// relationship with "Copy names into the host column" set to Yes.
     /// Deleting a linked record removes its links without a Disassociate, and renaming one changes no link: two optional
-    /// steps on Delete (PreValidation and PostOperation, see ExecuteDelete) and one on Update (PreOperation, or
-    /// PostOperation with an image of the name for a table whose name Dataverse makes, see ExecuteUpdate), all
-    /// synchronous, rebuild the records linked to it. No solution contains them: the steps page creates them for each
-    /// linked table, so that the deletes and updates of every other table pay nothing.
+    /// steps on Delete (PreValidation and PostOperation, see ExecuteDelete) and one on Update (PostOperation, with an
+    /// image of the name before it, see ExecuteUpdate), all synchronous, rebuild the records linked to it. No solution
+    /// contains them: the steps page creates them for each linked table, so that the deletes and updates of every other
+    /// table pay nothing.
     /// A failed service call ends the link's transaction, so it is never caught and continued: it is thrown with a
     /// clear message and the link is rolled back. A setting that can't work (the relationship isn't N:N, the host
     /// column isn't text or can't be updated) is found after successful calls only: it is traced and skipped, and the
@@ -503,8 +503,8 @@ namespace NToNMultiSelect.NamesCopy
         }
 
         /// <summary>
-        /// The alias of the image of the name before the update, on the Update step of a table whose name Dataverse makes
-        /// itself (see ExecuteUpdate). The steps page gives the image this alias; the plug-in looks for no other.
+        /// The alias of the image of the name before the update, on the Update step (see ExecuteUpdate). The steps page
+        /// gives the image this alias; the plug-in looks for no other.
         /// </summary>
         private const string NameImage = "NToNMultiSelectName";
 
@@ -522,25 +522,25 @@ namespace NToNMultiSelect.NamesCopy
 
         /// <summary>
         /// Renaming a linked record changes none of its links, so the host records linked to it would keep its old
-        /// name: a step on Update (synchronous, PreOperation) rebuilds them with the new one. PreOperation, so that the
-        /// old name can still be read: an update that doesn't set the name, or sets the one it already has (an import
-        /// or an integration that sends every column), writes nothing. The links are read before the new name is
-        /// saved, so the rebuilds put it in place of the old one (see ReadLinks). Updates of the other tables end after
-        /// a dictionary lookup, and those of a linked table that don't set its name after the cached copy plans, without
-        /// a service call. The update runs in a transaction: a failed call has ended it, so it is thrown with a clear
-        /// message and the rename is rolled back. The records left when the operation's time has passed (see
-        /// CopiesTime) keep the old name, which is traced.
+        /// name: a step on Update (synchronous, PostOperation, filtered on the table's name column) rebuilds them with the
+        /// new one. PostOperation, so that every new name is saved when one request renames several records: Dataverse runs
+        /// the PreOperation steps of all of them before it saves the first. The name before the update is in a pre-image
+        /// (NameImage), and the new one is read from the saved record: an update that leaves the name as it was (an import
+        /// or an integration that sends every column) writes nothing. Without that image, nothing is done. Updates of the
+        /// other tables end after a dictionary lookup, without a service call. The update runs in a transaction: a failed
+        /// call has ended it, so it is thrown with a clear message and the rename is rolled back. The records left when the
+        /// operation's time has passed (see CopiesTime) keep the old name, which is traced.
         /// A name Dataverse makes itself is in no update: contact, systemuser and lead make fullname from firstname,
-        /// middlename and lastname, and no update can set it. Their step is PostOperation instead (synchronous, filtered
-        /// on the columns the name is made from: NameParts, into which nothing is copied, so that the plug-in's own writes
-        /// never run it), with the name before the update in a pre-image (NameImage): the new name is read from the saved
-        /// record, and an update that leaves it as it was writes nothing. The rebuilds then read it as any other name, the
-        /// renamed record's own copy too (see CopyIntoTarget), with the same time and messages. In PostOperation without
-        /// that image, nothing is done.
+        /// middlename and lastname, and no update can set it. Their step is filtered on the columns the name is made from
+        /// (NameParts, into which nothing is copied, so that the plug-in's own writes never run it).
+        /// The steps page made the step in PreOperation, without an image, until 1.2.2, and such a step still works: the
+        /// saved name is the old one there, and the update holds the new one (one that doesn't set the name ends after the
+        /// cached copy plans), which the rebuilds put in place of the old one (see ReadLinks). A record linked to several
+        /// records that one request renames can keep some of their old names then.
         /// </summary>
         private static void ExecuteUpdate(IServiceProvider serviceProvider, IPluginExecutionContext context)
         {
-            // In PostOperation, the name before the update: the step of a table whose name Dataverse makes has it.
+            // In PostOperation, the name before the update. A step in PreOperation needs none.
             Entity before = null;
             if (context.Stage == 40 && context.PreEntityImages != null) context.PreEntityImages.TryGetValue(NameImage, out before);
             if (context.Stage != 20 && before == null) return;
@@ -550,7 +550,7 @@ namespace NToNMultiSelect.NamesCopy
             // Updates of every other table end here, without a service call once the forms and routes are read.
             if (!ReadRoutes(context, service).TryGetValue(target.LogicalName, out var routes)) return;
             var tracing = (ITracingService)serviceProvider.GetService(typeof(ITracingService));
-            // In PostOperation no update holds the name: the step's filtering attributes have chosen the updates.
+            // In PostOperation, the step's filtering attributes have chosen the updates (no update holds a composed name).
             var plans = routes.Select(route => CopyPlanOf(context, service, tracing, route.SchemaName, route.Host))
                 .Where(plan => plan != null && plan.OtherTable == target.LogicalName && (before != null || target.Contains(plan.OtherName)))
                 .ToList();

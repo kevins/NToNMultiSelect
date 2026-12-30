@@ -4,7 +4,7 @@ import { applyTheme, h, hideLayer, icon, showLayer, tableIcon, trackLayer } from
 import { Strings } from "./strings";
 import { searchKey } from "./text";
 import { Item } from "./types";
-import { ViewCallbacks, ViewState, plainClick } from "./view";
+import { ViewCallbacks, ViewState, coverPlace, justClosed, mayOpenList, onScrollBar, plainClick, setText } from "./view";
 
 /**
  * Design = Lookup: the field looks and behaves like the new native lookup: a grey box with the selected records as blue chips, a search box with a magnifier
@@ -39,10 +39,12 @@ export interface LookupDesignSettings {
     /** "List header" = blank: the header stays, without its text (with checkboxes, the count of the records selected stays). */
     blankHeader?: boolean;
     /**
-     * "List header" = label: the header shows the label of the field on the form (context.mode.label), which the app gives
-     * in the user's language, instead of the table's plural name.
+     * "List header" = label: the header shows the label of the field on the form, which the app gives in the user's
+     * language, instead of the table's plural name.
      */
     labelHeader?: boolean;
+    /** "List header" = label and tooltip: with labelHeader, the column's description follows the label. */
+    tooltipHeader?: boolean;
     /**
      * "Show + New button" = No, and no strip: the band at the bottom of the list shows only with a command in it
      * (More...), where the native lookup keeps it empty.
@@ -60,6 +62,13 @@ export interface LookupDesignSettings {
 
 /** What the open list shows: the prompt to type, or the records (loading, found, none or failed). */
 type Mode = "closed" | "prompt" | "list";
+
+/** A row the keyboard is on: its record, or Select all, and its place among the rows that show. */
+interface RowFocus {
+    id: string | null;
+    all: boolean;
+    index: number;
+}
 
 /** Chips built while the field is collapsed; more are built when the user expands it (an N:N field can hold hundreds). */
 const MAX_COLLAPSED_CHIPS = 50;
@@ -189,7 +198,7 @@ export class LookupDesignView {
     private followFrame = 0;
     private lastPlacement = "";
     private head?: HTMLDivElement;
-    private headText?: HTMLDivElement;
+    private headText?: HTMLSpanElement;
     private headNote?: HTMLDivElement;
     private message?: HTMLSpanElement;
     private results?: HTMLDivElement;
@@ -223,6 +232,10 @@ export class LookupDesignView {
     private kept?: { list: HTMLUListElement; rows: Map<string, HTMLLIElement>; drawn: Map<string, string>; options: Item[]; term: string; icon: string; allRow?: HTMLLIElement };
     /** The list shown again (see kept) goes back to its top once it shows, as the native list opens at its beginning. */
     private scrollHome = false;
+    /** The row the keyboard was on when a message closed the list (see render): Enter opens the list there again. */
+    private resumeRow: RowFocus | null = null;
+    /** When a message last closed the list (see justClosed). */
+    private messageClosedAt = -Infinity;
     private lastPopStatus = "";
     /** The check for the next page, once the list is drawn (see paintPop). */
     private loadMoreTimer: ReturnType<typeof setTimeout> | undefined;
@@ -310,10 +323,11 @@ export class LookupDesignView {
         let inside = !!this.pop?.contains(this.doc.activeElement);
         const newError = !!state.error && state.error !== this.seenError;
         this.seenError = state.error;
+        if (!this.editable()) this.resumeRow = null;
         // The search row goes (the field turned read-only, or is full without checkboxes, or starts over on another
         // record): text left in it goes with it, so that it can't come back later.
         const rowGoes = !this.searchRowShows(state) && this.hasText();
-        if ((this.pop && (!this.editable() || (!this.settings.checkboxes && state.maxReached))) || rowGoes) {
+        if ((this.pop && !this.searchRowShows(state)) || rowGoes) {
             this.close("drop");
             // Dropping the text told the controller, which may have drawn again meanwhile.
             if (this.state !== state) {
@@ -324,10 +338,15 @@ export class LookupDesignView {
             // A new error under the field while the list is open, a change that failed say (with checkboxes the list stays
             // open after a tick, right over the red note, and the tick that failed would just go away): the list closes,
             // so that the note shows why. The text typed stays; the keyboard on a row goes back to the search box first,
-            // without scrolling, unless the user's own tick was refused at once (acting).
+            // without scrolling, unless the user's own tick was refused at once (acting). Enter opens the list on that row
+            // again: from the top, the same keys as before would reach Select all.
+            const row = this.rowFocus();
+            coverPlace(this.pop);
             if (inside) this.home({ preventScroll: !this.acting });
             inside = false;
             this.close("keep");
+            this.resumeRow = row;
+            this.messageClosedAt = performance.now();
         }
 
         const previous = this.painted;
@@ -412,7 +431,7 @@ export class LookupDesignView {
         this.input.readOnly = !s.ready;
         this.input.disabled = s.disabled || !!s.fatalError;
         this.searchButton.setAttribute("aria-label", lt.searchLabel(s.label));
-        this.chipsList.title = s.label;
+        this.chipsList.title = s.formLabel ?? s.label;
         this.chipsList.setAttribute("aria-label", this.t.selectedValuesFor(s.label));
         // A setup problem shows as a red note under the empty box (without Dismiss: it stays until
         // the setting is fixed); a write error with its Dismiss button.
@@ -622,7 +641,7 @@ export class LookupDesignView {
             input.classList.remove("nlk-dash");
             // The setting, or without one "Select or search options", as in the Classic design.
             // Placeholder = "Look for": the native lookup's "Look for <field>", in the user's language.
-            input.placeholder = !s.ready ? "" : s.lookForPlaceholder && s.label ? this.lt.lookFor(s.label) : s.placeholder;
+            input.placeholder = !s.ready ? "" : s.lookForPlaceholder && s.label ? this.lt.lookFor(s.formLabel ?? s.label) : s.placeholder;
         } else if (!input.value || input.classList.contains("nlk-dash")) {
             // "---" means no value: as in the native lookup, a box with chips never shows it (the search row stays blank).
             const empty = this.line.hidden;
@@ -638,9 +657,9 @@ export class LookupDesignView {
         const doc = this.doc;
         const lt = this.lt;
         const pop = h(doc, "div", { class: "nlk-pop", id: `${this.uid}-pop`, "aria-label": lt.results, "data-tabster": TABSTER_OWN_TAB });
-        this.headText = h(doc, "div", { class: "nlk-head-text" });
+        this.headText = h(doc, "span", { class: this.settings.tooltipHeader && "nlk-head-clip" });
         this.headNote = h(doc, "div", { class: "nlk-head-note", hidden: !this.settings.checkboxes });
-        this.head = h(doc, "div", { class: "nlk-head", role: "presentation", hidden: true }, this.headText, this.headNote);
+        this.head = h(doc, "div", { class: "nlk-head", role: "presentation", hidden: true }, h(doc, "div", { class: "nlk-head-text" }, this.headText), this.headNote);
         this.message = h(doc, "span", { class: "nlk-msg", hidden: true });
         // The rows of the last list come back (see kept); hidden until paintPop shows them, after the list is placed.
         const kept = this.kept;
@@ -796,6 +815,7 @@ export class LookupDesignView {
     /** Opens the list (or switches what it shows) as `mode`. */
     private openAs(mode: Mode): void {
         if (this.creating || !this.editable() || mode === "closed") return;
+        this.resumeRow = null;
         this.mode = mode;
         if (!this.pop) {
             // A list opens now: a click's late one mustn't follow it (see wire).
@@ -803,6 +823,9 @@ export class LookupDesignView {
             this.buildPop();
             // The controller may load the records now ("Load the list: When the list is first opened") and draw again.
             this.callbacks.onOpen();
+        } else if (mode === "list" && this.state?.optionsStatus === "error") {
+            // The magnifier or Enter tries a load or a search that failed again.
+            this.callbacks.onSearch(this.term);
         }
         this.paintPop();
     }
@@ -996,7 +1019,10 @@ export class LookupDesignView {
         this.results?.setAttribute("aria-label", lt.resultsFor(s.label));
         if (listed && this.headText && this.headNote) {
             const settings = this.settings;
-            this.headText.textContent = settings.blankHeader ? "" : settings.labelHeader ? s.label : settings.headerText || s.tablePlural || s.label;
+            const label = settings.tooltipHeader ? s.label : (s.formLabel ?? s.label);
+            this.headText.textContent = settings.blankHeader ? "" : settings.labelHeader ? label : settings.headerText || s.tablePlural || label;
+            // Three lines at most (see nlk-head-clip): the tooltip has all of it.
+            if (settings.tooltipHeader) this.headText.title = label;
             if (this.settings.checkboxes) {
                 const count = s.selected.length;
                 const max = s.maxSelections ?? 0;
@@ -1210,7 +1236,7 @@ export class LookupDesignView {
             this.allRow.setAttribute("aria-selected", String(all));
             this.allRow.querySelector(".nlk-cb")?.classList.toggle("nlk-sel", all);
             const count = this.allRow.querySelector(".nlk-row-count");
-            if (count) count.textContent = this.t.itemCount(s.options.length);
+            if (count) setText(count, this.t.itemCount(s.options.length));
         }
         // Exactly one row is a tab stop: the one with the focus, or the first. Only the rows that change are touched: the
         // controller draws again after every write, over thousands of rows in a large table.
@@ -1246,7 +1272,7 @@ export class LookupDesignView {
     }
 
     /** The row the keyboard is on (or on a button in it), and its place among the rows that show; null when on none. */
-    private rowFocus(): { id: string | null; all: boolean; index: number } | null {
+    private rowFocus(): RowFocus | null {
         const active = this.doc.activeElement;
         const li = active && this.list?.contains(active) ? active.closest<HTMLLIElement>("li.nlk-row") : null;
         if (!li) return null;
@@ -1259,13 +1285,12 @@ export class LookupDesignView {
      * one past the end), or back to the search box when no row shows, rather than to the page. Focus that is somewhere
      * that still shows (the search box, the same row) is left where it is.
      */
-    private keepRowFocus(was: { id: string | null; all: boolean; index: number }): void {
+    private keepRowFocus(was: RowFocus): void {
         const rows = this.visibleRows();
         const active = this.doc.activeElement as HTMLElement | null;
         const lost = !active || active === this.doc.body || !active.isConnected || (!!this.list?.contains(active) && !rows.some((li) => li.contains(active)));
         if (!lost) return;
-        const same = was.all ? rows.find((li) => li === this.allRow) : rows.find((li) => li !== this.allRow && li.getAttribute("data-id") === was.id);
-        const target = same ?? rows[Math.min(Math.max(was.index, 0), rows.length - 1)];
+        const target = this.rowLike(was, rows);
         if (!target) {
             // No row left (a change made elsewhere, or a message instead of the rows): without scrolling.
             this.home({ preventScroll: !this.acting });
@@ -1274,6 +1299,12 @@ export class LookupDesignView {
         rows.forEach((li) => (li.tabIndex = li === target ? 0 : -1));
         // Without scrolling: the list stays where the user put it (the next arrow key brings the row into view).
         target.focus({ preventScroll: true });
+    }
+
+    /** Among `rows`, the row of the same record, or else the one now in its place (the last one past the end). */
+    private rowLike(was: RowFocus, rows: HTMLLIElement[]): HTMLLIElement | undefined {
+        const same = was.all ? rows.find((li) => li === this.allRow) : rows.find((li) => li !== this.allRow && li.getAttribute("data-id") === was.id);
+        return same ?? rows[Math.min(Math.max(was.index, 0), rows.length - 1)];
     }
 
     private itemRowCount(): number {
@@ -1371,11 +1402,12 @@ export class LookupDesignView {
         box.addEventListener("focusin", () => this.idle());
         // The focus leaving the field leaves the text in the search box, as in the native lookup: a press outside the
         // field drops it (see watchText). Only the look at rest follows.
-        box.addEventListener("focusout", () =>
+        box.addEventListener("focusout", (event) => {
+            if (!this.root.contains(event.relatedTarget as Node | null)) this.resumeRow = null;
             setTimeout(() => {
                 if (!this.destroyed) this.idle();
-            }),
-        );
+            });
+        });
         const searchClick = (): void => {
             if (!this.editable()) return;
             this.input.focus();
@@ -1405,8 +1437,9 @@ export class LookupDesignView {
                 return;
             }
             this.input.focus();
-            // Text left in the search box: the press only brings the focus back to it, as in the native lookup.
-            if (!this.typedTerm()) this.start();
+            // Text left in the search box: the press only brings the focus back to it, as in the native lookup. So does one on
+            // the scroll bar of the chips.
+            if (!this.typedTerm() && !onScrollBar(this.chipsList, event)) this.start();
         });
         this.input.addEventListener("mousedown", (event) => {
             // Only the primary button opens the list (and may load the records), as in the box: not a right click (to
@@ -1422,7 +1455,7 @@ export class LookupDesignView {
                 if (!this.pop && !this.destroyed && this.editable() && !this.inputRow.hidden && this.box.contains(this.doc.activeElement)) this.start();
             });
         });
-        this.input.addEventListener("input", () => {
+        this.input.addEventListener("input", (event) => {
             if (!this.editable()) return;
             this.input.classList.remove("nlk-dash");
             // Text in the search box: a press outside the field will drop it (see watchText).
@@ -1431,9 +1464,16 @@ export class LookupDesignView {
             // rather than giving way to the prompt.
             const term = this.input.value.trim();
             if (this.pop && term === this.term) return;
-            this.search(term);
+            // A space after the text, once a message closed the list under a row, is meant for the row as well (see inputKey).
+            if (this.resumeRow && term === this.term && (event as InputEvent).data === " ") this.browseInView(term);
+            else this.search(term);
         });
         this.input.addEventListener("keydown", (event) => this.inputKey(event));
+        // With the list closed, the press leaves the focus where it is (the click sends it to the search box): Safari gives
+        // a pressed button no focus, and a search row that shows only with the focus in the field would go before the click.
+        this.searchButton.addEventListener("mousedown", (event) => {
+            if (!this.pop) event.preventDefault();
+        });
         this.searchButton.addEventListener("click", searchClick);
         if (this.cornerSearch) {
             // The press doesn't move the focus to the corner button: the click sends it to the search box, which opens the
@@ -1487,6 +1527,10 @@ export class LookupDesignView {
             if (this.state?.interceptLinks || (this.state?.openInDialog && plainClick(event))) this.callbacks.onOpenRecord(item);
             else this.openInNewTab(link);
         });
+        // Chrome and Edge on Windows start scrolling on a middle press, and then report no middle click.
+        this.chipsList.addEventListener("mousedown", (event) => {
+            if (event.button === 1 && (event.target as Element).closest(".nlk-chip-link[data-url]")) event.preventDefault();
+        });
         // A middle click opens a new tab, as it does on a link; a middle double-click opens one tab, not two.
         this.chipsList.addEventListener("auxclick", (event) => {
             if (event.button !== 1 || event.detail > 1 || this.state?.interceptLinks) return;
@@ -1520,7 +1564,10 @@ export class LookupDesignView {
 
     private inputKey(event: KeyboardEvent): void {
         if (event.isComposing || event.keyCode === 229) return;
-        if (event.key !== "Enter") {
+        // Space ticks a row as Enter does: after a message closed the list under it (see resumeRow), so does it here. After
+        // a text it is typed first (see wire): more of the text may follow.
+        const meantForRow = event.key === " " && !!this.resumeRow && !this.typedTerm();
+        if (event.key !== "Enter" && !meantForRow) {
             this.navKey(event);
             return;
         }
@@ -1533,11 +1580,11 @@ export class LookupDesignView {
         if (item) {
             // With checkboxes, Enter ticks the first record, and never unticks it.
             if (!this.settings.checkboxes || !this.selectedIds.has(item.id)) this.choose(item);
-        } else if (!this.typedTerm()) {
-            this.browseInView();
+        } else if (!this.typedTerm() || this.resumeRow || (this.pop && this.state?.optionsStatus === "error")) {
+            this.browseInView(this.typedTerm());
         }
         // Text left in the search box after its list closed: Enter does nothing, as in the native lookup (the magnifier
-        // searches it, and typing does).
+        // searches it, and typing does), unless a message closed it (see resumeRow).
     }
 
     /**
@@ -1545,36 +1592,42 @@ export class LookupDesignView {
      * scrolled since the search box got the focus, and a list opened on a field out of sight closes at once (see place):
      * the key would do nothing. The mouse needs none of this: the field is where it was pressed.
      */
-    private browseInView(): void {
+    private browseInView(term = ""): void {
         this.input.scrollIntoView?.({ block: "nearest" });
-        this.browse();
+        const was = this.resumeRow;
+        this.browse(term);
+        if (!was) return;
+        const rows = this.visibleRows();
+        const row = this.rowLike(was, rows);
+        if (row) this.focusRow(rows.indexOf(row));
     }
 
     /**
      * Search row On hover or On click: the search row hides once the focus has left the field and the list is closed. A
      * press outside the field (and its list) moves the focus at once, so without this the row would hide and everything
      * below the field move up under the pointer before the release, and the click land elsewhere. While such a press is
-     * held, the box keeps the row (nlk-hold, see lookupStyles.ts); it goes right after the click (for a touch, whose
-     * click comes after the release, at the latest 600 ms after it). A press still held keeps the row however long it
-     * lasts. A release the page never sees (a context menu on macOS takes it, or another window comes to the front during
-     * the press) ends the hold at the next move of that pointer over the page with no button pressed, or when the window
-     * loses the focus.
+     * held, the box keeps the row (nlk-hold, see lookupStyles.ts); it goes with the click, before what was clicked hears of
+     * it where a list may open, which then finds its place (see mayOpenList). Without a click, it goes 50 ms after a mouse's
+     * release, and 600 ms after a touch's, whose click comes later. A press still held keeps the row however long it lasts.
+     * A release the page never sees (a context menu on macOS takes it, or another window comes to the front during the
+     * press) ends the hold at the next move of that pointer over the page with no button pressed, or when the window loses
+     * the focus.
+     * The box keeps the row as well while the window is without the focus that the field has in it: the press that brings the
+     * user back may be on something below the field.
      */
     private holdSearchRow(): void {
         this.pressListeners = new AbortController();
         const options = { capture: true, signal: this.pressListeners.signal };
         let pointer: number | undefined;
-        const release = (delay: number) => (): void => {
-            if (!this.box.classList.contains("nlk-hold")) return;
+        const end = (): void => {
             clearTimeout(this.holdTimer);
-            this.holdTimer = setTimeout(() => this.box.classList.remove("nlk-hold"), delay);
+            this.box.classList.remove("nlk-hold");
         };
-        const end = release(0);
         // Only the press that holds the row ends it: not a touch elsewhere lifted or cancelled while it is held.
-        const seen = (then: () => void) => (event: PointerEvent): void => {
+        const seen = (then: (event: PointerEvent) => void) => (event: PointerEvent): void => {
             if (event.pointerId !== pointer) return;
             pointer = undefined;
-            then();
+            then(event);
         };
         this.doc.addEventListener(
             "pointerdown",
@@ -1590,9 +1643,19 @@ export class LookupDesignView {
             },
             options,
         );
-        this.doc.addEventListener("pointerup", seen(release(600)), options);
+        // A mouse's click comes with the release, and the middle button has none; a touch's comes some time after it.
+        const released = seen((event) => {
+            clearTimeout(this.holdTimer);
+            this.holdTimer = setTimeout(end, event.pointerType === "mouse" ? 50 : 600);
+        });
+        const clicked = (event: Event): void => {
+            clearTimeout(this.holdTimer);
+            if (!this.box.classList.contains("nlk-hold") || mayOpenList(event.target as Element)) end();
+            else this.holdTimer = setTimeout(end);
+        };
+        this.doc.addEventListener("pointerup", released, options);
         this.doc.addEventListener("pointercancel", seen(end), options);
-        this.doc.addEventListener("click", end, options);
+        this.doc.addEventListener("click", clicked, options);
         this.doc.addEventListener(
             "pointermove",
             (event) => {
@@ -1600,12 +1663,24 @@ export class LookupDesignView {
             },
             options,
         );
-        this.doc.defaultView?.addEventListener("blur", end, { signal: this.pressListeners.signal });
+        const signal = this.pressListeners.signal;
+        const win = this.doc.defaultView;
+        win?.addEventListener(
+            "blur",
+            () => {
+                end();
+                const active = this.doc.activeElement;
+                if (this.box.contains(active) || this.pop?.contains(active)) this.box.classList.add("nlk-hold");
+            },
+            { signal },
+        );
+        win?.addEventListener("focus", end, { signal });
     }
 
     /**
      * Keys in the search box and on the magnifier. With the list closed they do nothing here: text left in the search box
-     * is searched by neither Down nor Escape, which goes on to the form, as in the native lookup.
+     * is searched by neither Down nor Escape, which goes on to the form, as in the native lookup. Not the Escape meant for
+     * the list a message has just closed (see resumeRow and justClosed).
      */
     private navKey(event: KeyboardEvent): void {
         if (event.key === "ArrowDown" && this.mode === "list" && this.visibleRows().length) {
@@ -1616,9 +1691,11 @@ export class LookupDesignView {
             // native lookup; Tab reaches New and More... (see loop). Prevented: the
             // caret doesn't jump, and Down on the magnifier doesn't scroll the form.
             event.preventDefault();
-        } else if (event.key === "Escape" && this.pop) {
+        } else if (event.key === "Escape" && (this.pop || this.resumeRow || justClosed(this.messageClosedAt))) {
             event.preventDefault();
             event.stopPropagation();
+            this.resumeRow = null;
+            this.messageClosedAt = -Infinity;
             this.close("keep");
         }
     }

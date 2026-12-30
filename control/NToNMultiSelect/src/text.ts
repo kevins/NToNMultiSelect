@@ -24,6 +24,19 @@ export function oneLine(text: string, max: number): string {
 }
 
 /**
+ * A field's label without the column's description. The app gives a control both as its label, "Skills - The skills the
+ * project needs", in the user's language: the text its own multi-select choice has for screen readers.
+ */
+export function withoutDescription(label: string, description: string | null | undefined): string {
+    const text = description?.trim();
+    const joined = label.trimEnd();
+    if (!text || !joined.endsWith(text)) return label;
+    const start = joined.slice(0, -text.length);
+    const name = start.replace(/\s*[-–—:]\s*$/, "");
+    return name === start ? label : name;
+}
+
+/**
  * Folds case and accents so "resume" finds "Résumé", like the native search: the one comparison of the search, for the
  * records the list keeps (the controller) and for the column of a row brought forward as the one that matched (the view).
  */

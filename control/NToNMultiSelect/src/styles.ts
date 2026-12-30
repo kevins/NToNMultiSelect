@@ -96,7 +96,7 @@ const CSS = `
 .ntnms-menu.is-without-select-all .ntnms-list{max-height:175px}
 /* With columns under each option: four whole two-line rows, with or without Select all */
 .ntnms-menu.is-with-details .ntnms-list,.ntnms-menu.is-with-details.is-without-select-all .ntnms-list{max-height:204px}
-.ntnms-menu .ntnms-create{position:relative;display:block;box-sizing:border-box;width:100%;height:35px;margin:0;padding:0 13px;border:0;border-top:1px solid #e1dfdd;background:transparent;color:#2975b2;font:inherit;text-align:start;cursor:pointer;outline:none}
+.ntnms-menu .ntnms-create{position:relative;display:block;box-sizing:border-box;width:100%;height:35px;margin:0;padding:0 13px;border:0;border-top:1px solid #e1dfdd;background:transparent;color:#2975b2;font:inherit;text-align:start;cursor:pointer;outline:none;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .ntnms-menu .ntnms-create.is-current::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;border:1px solid #000;pointer-events:none}
 .ntnms-menu .ntnms-create:hover{background:#efefef;color:#6199d1}
 .ntnms-status{height:35px;padding-inline-start:13px;line-height:35px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#242424;cursor:default}
@@ -106,6 +106,10 @@ const CSS = `
    inherited, so the keyboard outline of a selected row keeps its literal black unless it gets the matching colour.
    Rows blocked by Maximum selections would lose their grey text as well: they get the system colour for disabled text. */
 @media (forced-colors:active){.ntnms-option.is-selected,.ntnms-option.is-selected.is-visited,.ntnms-option.is-selected:hover{forced-color-adjust:none;background:Highlight;color:HighlightText}.ntnms-option.is-selected.is-current::after{border-color:HighlightText}.ntnms-option.is-selected .ntnms-option-details{color:HighlightText}.ntnms-option.is-disabled,.ntnms-option.is-disabled:hover{color:GrayText}}
+
+/* On paper, the values as at rest: the field keeps its look while the window is without the focus, which the print dialog
+   takes. */
+@media print{.ntnms.is-focused:not(.is-disabled){border-color:transparent}.ntnms.is-focused:not(.is-disabled) .ntnms-view{display:flex}.ntnms.is-focused:not(.is-empty) .ntnms-chips-row,.ntnms.is-focused .ntnms-inner{display:none}}
 
 /* read-only */
 .ntnms.is-disabled{padding:0;padding-inline-start:13px;border:1px solid #efefef;background-color:#efefef;color:#333}
@@ -118,13 +122,14 @@ const CSS = `
 /* inline error, styled like a model-driven field notification */
 .ntnms-error{display:flex;align-items:flex-start;gap:6px;margin-top:4px;color:#a4262c;font-family:"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px;line-height:16px}
 .ntnms-error[hidden]{display:none}
+.ntnms-error>span{min-width:0;overflow-wrap:anywhere}
 .ntnms-hint{margin-top:4px;color:#616161;font-family:"Segoe UI",Helvetica,Arial,sans-serif;font-size:12px;line-height:16px}
 .ntnms-hint[hidden]{display:none}
 .ntnms-error-icon{flex:0 0 auto;width:14px;height:14px;margin-top:1px}
 .ntnms-error-dismiss{margin-inline-start:auto;padding:0 2px;border:0;background:transparent;color:#a4262c;font-size:12px;cursor:pointer;text-decoration:underline}
 `;
 
-const STYLE_ID = "ntnms-styles-v11";
+const STYLE_ID = "ntnms-styles-v12";
 
 export function ensureStyles(doc: Document = document): void {
     if (doc.getElementById(STYLE_ID)) {

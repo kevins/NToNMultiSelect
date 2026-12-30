@@ -32,7 +32,10 @@ export interface ViewState {
     /** False until metadata and the saved values are loaded (the field shows blank instead of a misleading "---"). */
     ready: boolean;
     disabled: boolean;
+    /** The field's label and the column's description, as the app joins them (mode.label): for screen readers. */
     label: string;
+    /** The label alone, as the form shows it (see withoutDescription): for every text that shows. */
+    formLabel?: string;
     placeholder: string;
     /**
      * The Placeholder setting is "Look for" (see isLookForPlaceholder): Design = Lookup shows the native lookup's "Look for
@@ -294,6 +297,17 @@ export class MultiSelectView {
     private resizeObserver: ResizeObserver | null = null;
     /** Enter just opened the highlighted chip's record, whose new tab takes the window's focus (see the focusout handler). */
     private openedRecord = false;
+    /** A press outside the field is on its way: the field keeps its focused look until the click is over (see holdLook). */
+    private held = false;
+    private holdTimer: ReturnType<typeof setTimeout> | undefined;
+    /** The document listeners of holdLook, for the field's whole life. */
+    private readonly pressListeners = new AbortController();
+    /** The row the keys were on when a message closed the list (see render): the next key that opens it goes on from there. */
+    private resumeAt: number | null = null;
+    /** When a message last closed the list (see justClosed). */
+    private messageClosedAt = -Infinity;
+    /** The message that already showed as the list opened, if any: only another one closes the list (see render). */
+    private seenError: string | null = null;
     /** Messages waiting to be said together, and whether more can still join them (see announce). */
     private announcing: string[] = [];
     private announceBatchOpen = false;
@@ -461,8 +475,21 @@ export class MultiSelectView {
             this.closeMenu();
             this.focused = false;
         }
-        if (this.open && !this.editable()) {
+        if (!this.editable()) {
             this.closeMenu(); // e.g. the control is reloading after a record change
+            this.resumeAt = null;
+        }
+        // A new error (a change that was refused, say): the open list lies over the message, and the next pick would take it
+        // away unseen. The list closes, as in the Lookup design, and the text typed stays. The further failures of one batch
+        // close it once, at the batch's end, and a message that comes while keys wait for the rows, after them.
+        const batchGoesOn = !!previous?.error && state.pending.size > 1;
+        if (!state.error) this.seenError = null;
+        else if (this.open && state.error !== this.seenError && !batchGoesOn && this.pendingKeys.length === 0) {
+            const at = this.current;
+            coverPlace(this.menu);
+            this.closeMenu(false);
+            this.resumeAt = at;
+            this.messageClosedAt = performance.now();
         }
         // The box already had focus while the control was loading (e.g. the record changed): show the focused look
         // now that it can be used.
@@ -473,7 +500,7 @@ export class MultiSelectView {
         const names = state.selected.map((i) => i.name).join(", ");
         const viewText = state.fatalError ? state.fatalError : names || (state.ready ? "---" : "");
         if (this.showsViewLinks(state)) {
-            // The same text, as links: built again only when the selection changes, never on every render.
+            // The same text, as links: looked at again only when the selection may have changed, never on every render.
             if (this.viewLinksFor !== state.selected) this.renderViewLinks(state);
             // The links are tab stops, and the box and the chips that carry the field's label are hidden: name the field
             // they belong to.
@@ -507,7 +534,10 @@ export class MultiSelectView {
         }
         this.renderMenu(state, previous);
 
-        this.createButton.textContent = state.createLabel ? `+ ${state.createLabel}` : "";
+        const createText = state.createLabel ? `+ ${state.createLabel}` : "";
+        setText(this.createButton, createText);
+        // As on the rows, the tooltip has all of a text that a narrow list cuts short.
+        this.createButton.title = createText;
         this.createButton.style.display = state.createLabel ? "" : "none";
 
         this.errorText.textContent = state.error ?? "";
@@ -537,7 +567,7 @@ export class MultiSelectView {
         cls.toggle("is-empty", !s || s.selected.length === 0);
         cls.toggle("is-disabled", !!s && (s.disabled || !!s.fatalError));
         cls.toggle("is-active", this.active && this.editable());
-        cls.toggle("is-focused", this.focused);
+        cls.toggle("is-focused", this.focused || this.held);
         cls.toggle("is-open", this.open);
         this.menu.classList.toggle("is-open", this.open);
         cls.toggle("is-expanded", this.expanded);
@@ -639,28 +669,38 @@ export class MultiSelectView {
      * Editable, the value stays plain text: hovering or focusing the field shows the chips, whose names are links.
      */
     private renderViewLinks(state: ViewState): void {
-        const fragment = this.container.ownerDocument.createDocumentFragment();
+        const next = this.viewText.cloneNode(false) as HTMLElement;
         const linked = Math.min(state.selected.length, MAX_COLLAPSED_CHIPS);
         for (let index = 0; index < linked; index++) {
             const item = state.selected[index];
-            if (index > 0) fragment.append(", ");
+            if (index > 0) next.append(", ");
             const url = this.callbacks.recordUrl(item);
             if (url) {
                 const link = this.recordLink(url, item.name, "ntnms-view-link");
                 link.dataset.id = item.id;
-                fragment.appendChild(link);
+                next.appendChild(link);
             } else {
-                fragment.append(item.name);
+                next.append(item.name);
             }
         }
         if (state.selected.length > linked) {
             const rest = state.selected.slice(linked).map((i) => i.name);
-            fragment.append(`, ${rest.join(", ")}`);
+            next.append(`, ${rest.join(", ")}`);
         }
-        this.viewText.textContent = "";
-        this.viewText.appendChild(fragment);
-        this.viewText.scrollLeft = 0; // a link that had the focus may have scrolled the line (see wireEvents)
         this.viewLinksFor = state.selected;
+        // The values were read again and are the same: the links stay, with the keyboard on one of them.
+        if (next.isEqualNode(this.viewText)) return;
+        const active = this.container.ownerDocument.activeElement as HTMLElement | null;
+        const focused = active && this.viewText.contains(active) ? active.dataset.id : undefined;
+        const scrolled = this.viewText.scrollLeft;
+        this.viewText.replaceChildren(...Array.from(next.childNodes));
+        this.viewText.scrollLeft = 0; // a link that had the focus may have scrolled the line (see wireEvents)
+        if (focused === undefined) return;
+        // The keyboard goes to the same record's new link, or to the first one, without scrolling the form.
+        const links = Array.from(this.viewText.querySelectorAll<HTMLElement>(".ntnms-view-link"));
+        const same = links.find((link) => link.dataset.id === focused);
+        (same ?? links[0])?.focus({ preventScroll: true });
+        if (same) this.viewText.scrollLeft = scrolled;
     }
 
     /** A link that opens a record in a new tab ("Open selected records"). */
@@ -702,8 +742,8 @@ export class MultiSelectView {
         this.menu.classList.toggle("is-without-select-all", !selectAllShown);
         this.menu.classList.toggle("is-with-details", !!state.withDetails);
         this.selectAllRow.setAttribute("aria-selected", String(allSelected));
-        this.selectAllCheck.textContent = allSelected ? GLYPH.checked : GLYPH.unchecked;
-        this.countText.textContent = this.t.itemCount(state.options.length);
+        setText(this.selectAllCheck, allSelected ? GLYPH.checked : GLYPH.unchecked);
+        setText(this.countText, this.t.itemCount(state.options.length));
         // The highlight was on Select all, which no longer shows (the limit was reached, a filter changed): it goes, rather
         // than stay on a row nobody sees, where Enter would do nothing. The keys bring it back.
         if (this.current === -1 && !selectAllShown) this.current = null;
@@ -722,9 +762,10 @@ export class MultiSelectView {
         // A next page that failed shows at the end of the list, hidden from screen readers (see rebuildRows): it is said
         // as the status line's messages are, without showing it a second time at the top.
         const spoken = status || (!state.loadingMore && state.loadMoreError) || "";
-        if (spoken !== this.lastStatus) {
+        // Said only while the list is open: what came while it was closed, openMenu says.
+        if (this.open && spoken !== this.lastStatus) {
             this.lastStatus = spoken;
-            if (this.open && spoken && spoken !== this.t.loading) this.announce(spoken);
+            if (spoken && spoken !== this.t.loading) this.announce(spoken);
         }
 
         // Rows: rebuild when the list changed, otherwise only refresh the selection state.
@@ -909,13 +950,13 @@ export class MultiSelectView {
             // Like the native control, "less" is only offered when collapsing would hide something: the field is also
             // expanded for keyboard navigation of the chips, often with values that fit on one line.
             const wraps = total > chips.length || chips.some((c) => c.offsetTop > firstTop + 2);
-            this.moreButton.textContent = this.t.less;
+            setText(this.moreButton, this.t.less);
             this.moreButton.setAttribute("aria-label", this.t.showFewer);
             this.moreWrap.classList.toggle("is-hidden", !wraps);
             return;
         }
         const hidden = chips.filter((c) => c.offsetTop > firstTop + 2).length + (total - chips.length);
-        this.moreButton.textContent = `+${hidden}`;
+        setText(this.moreButton, `+${hidden}`);
         this.moreButton.setAttribute("aria-label", this.t.showAll(hidden, total));
         this.moreWrap.classList.toggle("is-hidden", hidden === 0);
     }
@@ -1050,7 +1091,7 @@ export class MultiSelectView {
             if (target.closest(".ntnms-caret-button")) {
                 if (this.open) this.closeMenu();
                 else this.openMenu();
-            } else if (this.state?.openOnClick && !this.open) {
+            } else if (this.state?.openOnClick && !this.open && !onScrollBar(this.chipsList, e)) {
                 this.openMenu();
             }
         });
@@ -1107,19 +1148,20 @@ export class MultiSelectView {
                 this.closeMenu();
                 return;
             }
-            this.focused = false;
+            // The window lost the focus, not the field: it has it again when the user comes back, perhaps with a press on
+            // something below the field. The field keeps its size meanwhile, or that press would land on something else.
+            const doc = this.container.ownerDocument;
+            const away = !next && !doc.hasFocus() && this.root.contains(doc.activeElement);
+            this.focused = away;
             this.chipCurrent = null;
             this.closeMenu();
+            this.resumeAt = null;
             // Text left from a list that closed by itself (the field scrolled away) shouldn't linger either.
             if (this.input.value) this.clearSearch();
-            const wasExpanded = this.expanded;
-            this.expanded = false;
-            // Collapsed too, the chip navigation may have scrolled the list to a lower line: back to the first one.
-            this.chipsList.scrollTop = 0;
-            this.applyClasses();
-            if (this.state && wasExpanded) this.renderChips(this.state);
-            else if (this.state) this.clearChipHighlight();
+            if (this.held || away) this.clearChipHighlight();
+            else this.fold();
         });
+        this.holdLook();
         // A read-only link past the ellipsis scrolls the line to show itself when it gets the focus: once the focus has
         // left the links, the line starts at the first name again.
         this.viewText.addEventListener("focusout", (e) => {
@@ -1134,6 +1176,7 @@ export class MultiSelectView {
             }
             this.searchTerm = this.input.value;
             this.current = null;
+            this.resumeAt = null;
             this.clearPendingKeys();
             if (!this.open) this.openMenu();
             this.callbacks.onSearch(this.searchTerm);
@@ -1205,6 +1248,83 @@ export class MultiSelectView {
         });
     }
 
+    /** The focus has left the field: the values go back to one line, and the search row goes. */
+    private fold(): void {
+        const wasExpanded = this.expanded;
+        this.expanded = false;
+        // Collapsed too, the chip navigation may have scrolled the list to a lower line: back to the first one.
+        this.chipsList.scrollTop = 0;
+        this.applyClasses();
+        if (this.state && wasExpanded) this.renderChips(this.state);
+        else if (this.state) this.clearChipHighlight();
+    }
+
+    /**
+     * A press outside the field moves the focus at once. If the field folded then, everything below it would move up under
+     * the pointer, and the click land elsewhere. So it folds once the click is over, as the Lookup design hides its search
+     * row (see LookupDesignView.holdSearchRow), but before the click reaches what was pressed where a list may open there,
+     * which then finds its place (see mayOpenList).
+     */
+    private holdLook(): void {
+        const doc = this.container.ownerDocument;
+        const options = { capture: true, signal: this.pressListeners.signal };
+        let pointer: number | undefined;
+        const end = (): void => {
+            if (!this.held) return;
+            this.held = false;
+            if (!this.focused) this.fold();
+        };
+        // Only the press that holds the field ends it: not a touch elsewhere lifted or cancelled meanwhile.
+        const seen = (then: (event: PointerEvent) => void) => (event: PointerEvent): void => {
+            if (event.pointerId !== pointer) return;
+            pointer = undefined;
+            then(event);
+        };
+        doc.addEventListener(
+            "pointerdown",
+            (event) => {
+                const target = event.target as Node;
+                if (!(this.focused || this.held) || this.creating || this.root.contains(target) || this.menu.contains(target)) return;
+                clearTimeout(this.holdTimer);
+                this.held = true;
+                pointer = event.pointerId;
+            },
+            options,
+        );
+        // A mouse's click comes with the release, and the middle button has none; a touch's comes some time after it.
+        const released = seen((event) => {
+            clearTimeout(this.holdTimer);
+            this.holdTimer = setTimeout(end, event.pointerType === "mouse" ? 50 : 600);
+        });
+        const clicked = (event: Event): void => {
+            clearTimeout(this.holdTimer);
+            if (!this.held || mayOpenList(event.target as Element)) end();
+            else this.holdTimer = setTimeout(end);
+        };
+        doc.addEventListener("pointerup", released, options);
+        doc.addEventListener("pointercancel", seen(end), options);
+        doc.addEventListener("click", clicked, options);
+        doc.addEventListener(
+            "pointermove",
+            (event) => {
+                if (event.pointerId === pointer && !event.buttons) end();
+            },
+            options,
+        );
+        const signal = this.pressListeners.signal;
+        doc.defaultView?.addEventListener("blur", end, { signal });
+        // Back in the window (see the focusout handler): the field folds now if something else has the focus by then.
+        doc.defaultView?.addEventListener(
+            "focus",
+            () => {
+                if (!this.focused || this.creating || this.root.contains(doc.activeElement)) return;
+                this.focused = false;
+                this.fold();
+            },
+            { signal },
+        );
+    }
+
     private onKeyDown(e: KeyboardEvent): void {
         if (isComposing(e)) return;
         const s = this.state;
@@ -1226,6 +1346,8 @@ export class MultiSelectView {
             case "ArrowDown": {
                 e.preventDefault();
                 if (!this.open) {
+                    // Held down as a message closed the list: it stays closed, for the message to show, until a new press.
+                    if (e.repeat && this.resumeAt !== null) return;
                     // Down and Alt+Down open the list with the first row already highlighted, like the native control.
                     this.openMenu();
                     this.navigate("next");
@@ -1270,6 +1392,12 @@ export class MultiSelectView {
                 return;
             }
             case " ": {
+                if (this.resumeAt !== null && this.input.value === "") {
+                    // Meant for the row the keys were on when a message closed the list: as Enter, it opens the list there.
+                    e.preventDefault();
+                    this.openMenu();
+                    return;
+                }
                 if (this.open && this.input.value === "" && this.pendingKeys.length > 0) {
                     e.preventDefault();
                     return;
@@ -1289,6 +1417,12 @@ export class MultiSelectView {
                     e.preventDefault();
                     e.stopPropagation();
                     this.clearSearch();
+                } else if (this.resumeAt !== null || justClosed(this.messageClosedAt)) {
+                    // Meant for the list a message has just closed: it doesn't go on to a dialog around the form.
+                    e.preventDefault();
+                    e.stopPropagation();
+                    this.resumeAt = null;
+                    this.messageClosedAt = -Infinity;
                 }
                 return;
             }
@@ -1296,8 +1430,9 @@ export class MultiSelectView {
                 // With the list open, Backspace leaves the values alone, as in the native control.
                 if (this.input.value === "" && s.selected.length > 0 && !this.open) {
                     e.preventDefault();
-                    // Backspace held down to clear the search text stops there: only a new press goes on to the chips.
-                    if (e.repeat) return;
+                    // Backspace held down to clear the search text stops there: only a new press goes on to the chips. Nor
+                    // does one as a message closes the list, which a moment before would have left the values alone.
+                    if (e.repeat || justClosed(this.messageClosedAt)) return;
                     this.expanded = true;
                     const last = s.selected.length - 1;
                     this.chipCurrent = s.selected[last].id;
@@ -1696,14 +1831,24 @@ export class MultiSelectView {
         }
     }
 
+    /** The row the keys were on when a message closed the list; the last record, if there are fewer by now. */
+    private rowToResume(): number | null {
+        const at = this.resumeAt;
+        const s = this.state!;
+        this.resumeAt = null;
+        if (at === null || at <= this.highlightStops(s)[1]) return at;
+        return s.options.length ? s.options.length - 1 : null;
+    }
+
     private openMenu(): void {
         // Not while quick create of "+ New" is starting or open (see startCreate).
         if (this.open || this.creating || !this.editable()) return;
         this.open = true;
-        this.current = null;
+        this.current = this.rowToResume();
+        this.seenError = this.state?.error ?? null;
         this.callbacks.onOpen();
         // Catch up on what changed while the list was closed (nothing is left to do if onOpen's own render did).
-        if (this.state) this.refreshRows(this.state);
+        if (this.state) this.renderMenu(this.state, this.state);
         this.applyClasses();
         // As in the native control, the list always opens at its beginning, wherever it was scrolled to before.
         this.list.scrollTop = 0;
@@ -1723,11 +1868,13 @@ export class MultiSelectView {
         this.openedVisible = rect.width > 0 || rect.height > 0;
         this.lastPlacementKey = "";
         this.positionMenu();
+        // Opened again after a message closed it: back at the row the user was on.
+        if (this.current !== null) this.refreshRowsAndScroll();
         this.followField();
         this.scheduleMeasure();
     }
 
-    /** Closes the list. `clearSearchText` is false when the close wasn't the user's choice (the field scrolled away). */
+    /** Closes the list. `clearSearchText` is false when the close wasn't the user's choice (the field scrolled away, a new error). */
     private closeMenu(clearSearchText = true): void {
         if (!this.open) return;
         this.open = false;
@@ -1768,6 +1915,7 @@ export class MultiSelectView {
     }
 
     private clearSearch(): void {
+        this.resumeAt = null;
         this.input.value = "";
         this.searchTerm = "";
         this.callbacks.onSearch("");
@@ -1828,6 +1976,8 @@ export class MultiSelectView {
         this.destroyed = true;
         clearTimeout(this.announceTimer);
         clearTimeout(this.loadMoreTimer);
+        clearTimeout(this.holdTimer);
+        this.pressListeners.abort();
         this.resizeObserver?.disconnect();
         const win = this.container.ownerDocument.defaultView;
         if (this.measureFrame && win) win.cancelAnimationFrame(this.measureFrame);
@@ -1847,6 +1997,56 @@ const NONE: ReadonlySet<string> = new Set<string>();
  */
 function isComposing(e: KeyboardEvent): boolean {
     return e.isComposing || e.keyCode === 229;
+}
+
+/**
+ * A message closes the list `layer`, maybe just as the user clicks a row: for a moment, something unseen in its place takes
+ * the clicks, so that none lands on whatever the form has behind it.
+ */
+export function coverPlace(layer: HTMLElement): void {
+    const r = layer.getBoundingClientRect();
+    const cover = layer.ownerDocument.createElement("div");
+    cover.style.cssText = `position:fixed;z-index:1000000;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+    cover.addEventListener("mousedown", (e) => e.preventDefault());
+    layer.after(cover);
+    setTimeout(() => cover.remove(), 400);
+}
+
+/** A message closed the list, at `at`, less than a second ago: a key pressed now may still be meant for the list. */
+export function justClosed(at: number): boolean {
+    return performance.now() - at < 1000;
+}
+
+/** The press is on the scroll bar of `el` (which a right-to-left form may have on the left). */
+export function onScrollBar(el: HTMLElement, e: MouseEvent): boolean {
+    if (e.target !== el) return false;
+    const x = e.clientX - el.getBoundingClientRect().left - el.clientLeft;
+    if (x < 0 || x >= el.clientWidth) return true;
+    // One that lies over the values (usual on a Mac) has no width: the last 14 px on its side, while the values scroll.
+    // Not on a touch screen, where the finger scrolls the values themselves.
+    const style = getComputedStyle(el);
+    if (el.offsetWidth > el.clientWidth || style.overflowY !== "auto" || el.scrollHeight <= el.clientHeight) return false;
+    if (!window.matchMedia?.("(hover:hover)").matches) return false;
+    return style.direction === "rtl" ? x < 14 : x >= el.clientWidth - 14;
+}
+
+/**
+ * A click on it may open a list, which looks for its place then: a button, a box, a link, or an icon in one line with them
+ * (a date's calendar). Anything else (a picture, a map) may work out where it was clicked.
+ */
+export function mayOpenList(el: Element): boolean {
+    const control = "a,button,input,label,select,summary,textarea,[aria-haspopup],[aria-expanded],[role=button],[role=combobox]";
+    // A script may click on the document itself, which has no closest.
+    if (!el.closest || el.closest(control)) return true;
+    for (let box: Element | null = el; box && box.getBoundingClientRect().height < 50; box = box.parentElement) {
+        if (box.querySelector(control)) return true;
+    }
+    return false;
+}
+
+/** Writes the text only when it differs: Safari drops a click whose text was replaced between the press and the release. */
+export function setText(el: Element, text: string): void {
+    if (el.textContent !== text) el.textContent = text;
 }
 
 /**

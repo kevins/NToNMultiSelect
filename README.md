@@ -12,8 +12,8 @@ The same demo as a [video on YouTube](https://www.youtube.com/watch?v=2jof2VszZj
 
 | Item | Value |
 | --- | --- |
-| Control | `KV.NToNMultiSelect`, display name *N:N Multi-Select*, version 1.2.1 |
-| Solutions | `NToNMultiSelect` (*N:N Multi-Select*): the control and the form library.<br>`NToNMultiSelectWithPlugin` (also *N:N Multi-Select*): the same, plus the names copy plug-in with its link steps (Associate and Disassociate) and the steps page.<br>Both version 1.2.1.0, each as a managed and an unmanaged package. See [Which solution](#which-solution) |
+| Control | `KV.NToNMultiSelect`, display name *N:N Multi-Select*, version 1.2.2 |
+| Solutions | `NToNMultiSelect` (*N:N Multi-Select*): the control and the form library.<br>`NToNMultiSelectWithPlugin` (also *N:N Multi-Select*): the same, plus the names copy plug-in with its link steps (Associate and Disassociate) and the steps page.<br>Both version 1.2.2.0, each as a managed and an unmanaged package. See [Which solution](#which-solution) |
 | Plug-in (solution with the plug-in only) | Assembly `NToNMultiSelect.NamesCopy` (version 1.0.0.0), plug-in type `NToNMultiSelect.NamesCopy.NamesCopyPlugin` (*N:N Multi-Select names copy*), sandbox, .NET Framework 4.6.2, two steps (Associate and Disassociate), plus the Delete and Update steps that the steps page creates for your linked tables. See [Names copy plug-in](#names-copy-plug-in-optional) and [what each step costs](#time-trade-offs-what-each-step-costs) |
 | Steps page (solution with the plug-in only) | HTML web resource `kv_/NToNMultiSelect/namescopysteps.html` (*N:N Multi-Select names copy: steps for your tables*), for administrators: creates the plug-in's Delete and Update steps for your linked tables only. Open it at `https://<your environment>/WebResources/kv_/NToNMultiSelect/namescopysteps.html`. See [The steps page](#the-steps-page) |
 | Publisher | `KV`, prefix `kv`, choice value prefix 72720 |
@@ -33,7 +33,7 @@ one.
 * [Settings](#settings), including [the Lookup design](#lookup-design), [columns under each option](#columns-under-each-option), [loading the list](#load-the-list), [saving the selection with the record](#save-the-selection-with-the-record), [when the links are written](#write-the-links-before-or-after-the-records-save), [opening the selected records](#open-selected-records), [Maximum selections](#maximum-selections), [+ New](#-new-quick-create), [Copy names into the host column](#copy-names-into-the-host-column), [a required host column](#a-required-host-column), [reading the selection in form scripts](#reading-the-selection-in-form-scripts) and [column security](#column-security-on-the-host-column)
 * [Form library (optional)](#form-library-optional)
 * [Names copy plug-in (optional)](#names-copy-plug-in-optional), including [what each step costs](#time-trade-offs-what-each-step-costs), [the steps page](#the-steps-page), [renaming linked records](#renaming-linked-records-the-update-step) and [turning steps off](#turning-steps-off)
-* [Messages](#messages), [Upgrade](#upgrade) (including [upgrading from 1.2.0](#upgrading-from-120) and
+* [Messages](#messages), [Upgrade](#upgrade) (including [from 1.2.1 or 1.2.0](#upgrading-from-121-or-120) and
   [from 1.1.0](#upgrading-from-110)), [Uninstall](#uninstall) and [Troubleshooting](#troubleshooting)
 * [Limitations](#limitations) and [Enforcing the rules on the server](#enforcing-the-rules-on-the-server)
 * [How it works](#how-it-works), [Repository layout](#repository-layout) and [Build](#build), including
@@ -51,7 +51,7 @@ With *Design* = Classic (the default), the field looks and behaves like the nati
 | Idle | Selected names in bold, comma separated (`---` when empty) |
 | Hover | Grey border; the values become chips with an × to remove them |
 | Click / focus | Chips, a "Select or search options" box and a chevron. Clicking the box focuses it; the list opens from the chevron, ↓, Enter or typing |
-| List | "Select all" with the item count, check-box rows, type to filter. It always opens at its beginning |
+| List | "Select all" with the item count, check-box rows, type to filter. It opens at its beginning, or, after a message closed it, on the row the keys were on |
 | After an × or "+N" | The field stays focused and one value is highlighted with a black border: the next one after an ×, the first one after "+N". The arrow keys and Delete work on it, and Enter opens it with *Open selected records*. After "+N" all values stay shown until the focus leaves the field |
 | Read-only | Grey box with the names, comma separated |
 
@@ -399,7 +399,7 @@ only. Leave *Bind to table column* cleared and type the value under *Static valu
 | Magnifier | With the search row | Where the magnifier shows while *Search row* (On hover or On click) hides the search box. With the search row: it shows and hides with the search box. Always, in the bottom corner: it stays in the bottom corner of the field, at the end of the last row of chips, and moves down into the search box when it opens |
 | +N | On | On: as in the native lookup, the chips that don't fit on the first line are counted on a "+N" button, which shows them all. Off: every chip always shows (the field grows, and scrolls past ten lines) |
 | Table icons | Show | Show: the chips and the records in the list show the related table's icon, as in the native lookup. Hide: no icons |
-| List header | empty (the table's plural name) | The heading at the top of the open list. Empty: the plural name of the related table, for example "Skills". `label`: the label of the field on this form, in each user's language. `blank`: the heading bar without any text. `none`: no heading bar. Any other text: that text. With *Checkboxes* On, the number selected shows in the bar, except with `none`. `label`, `blank` and `none` work in any case |
+| List header | empty (the table's plural name) | The heading at the top of the open list. Empty: the plural name of the related table, for example "Skills". `label`: the label of the field on this form, in each user's language. `label and tooltip`: that label followed by the column's description, which the form shows as the field's tooltip. `blank`: the heading bar without any text. `none`: no heading bar. Any other text: that text. With *Checkboxes* On, the number selected shows in the bar, except with `none`. `label`, `label and tooltip`, `blank` and `none` work in any case |
 | Chip text columns | empty | Logical names of up to three columns of the related table, separated by commas, shown on each chip after the name, for example a category: "Accessibility - Technology". A lookup shows the name of its record, a choice its label. A record with no value in them shows its name alone. Only the chips show them: the list, the search and the names copied into the host column stay as they are. A column the table doesn't have leaves them out, with a warning in the browser console. Each column makes the reads of the records bigger: keep them short. See [Lookup design](#lookup-design) |
 | Chip text format | Separator: Name - Detail | How the chip text columns follow the name. Separator: "Name - Detail". Brackets: "Name (Detail)" |
 | Chip text separator | empty (a dash, or a comma in brackets) | The text between the name and each chip text column, or between the columns inside brackets. Empty: " - ", or ", " in brackets |
@@ -928,7 +928,9 @@ changes below the limit or without a maximum.
 
 With *Save the selection* set to *With the record*, a removal waiting for the save frees its place at once, so that
 another record can be picked in its place before the save. If the server then refuses that removal when the record is
-saved, the record can end up with more links than the limit.
+saved, the record can end up with more links than the limit. Where a rule of your own on the server enforces the same
+limit, remove the value and save first, then pick the other record: the save sends the new links before the removals, so
+the rule would refuse the new one ([Enforcing the rules on the server](#enforcing-the-rules-on-the-server)).
 
 **Where the limit applies.** Each copy of the field checks the limit on its own, with the links it knows: two copies
 of the same field on one form, two browser tabs, or two users can together go over it. Subgrids, imports, flows,
@@ -1014,8 +1016,8 @@ option*, *Load the list*, *+ New* and every other setting work as in the Classic
   row's magnifier does. It is for the mouse: the keyboard and screen readers use the search row's magnifier.
 * *+N*: On, as the native lookup, or Off: every chip shows, and the field grows (it scrolls past ten lines).
 * *Table icons*: Show or Hide the icons on the chips and in the list.
-* *List header*: the heading of the list: the table's plural name, the field's label (`label`), the bar without text
-  (`blank`), no bar (`none`), or your own text.
+* *List header*: the heading of the list: the table's plural name, the field's label (`label`), the label and the
+  column's description (`label and tooltip`), the bar without text (`blank`), no bar (`none`), or your own text.
 * *Chip text columns*, *Chip text format* and *Chip text separator*: columns shown on each chip after the name (below).
 * *Placeholder*, *Show Select all*, *Maximum selections*, *Open list on click*, *Open selected records* and *Show + New
   button* look or behave a little differently in this design (see the [settings table](#settings)).
@@ -1048,13 +1050,15 @@ option*, *Load the list*, *+ New* and every other setting work as in the Classic
   closes it.
 * **Text typed** stays in the search box after Escape, when the list closes by itself (for example when the field
   scrolls out of sight) and when Tab leaves the field, as in the native lookup (an empty field then shows it instead
-  of `---`). Enter, the Down arrow key and a click in the box don't search it again; typing and the magnifier do.
+  of `---`). Enter, the Down arrow key and a click in the box don't search it again (Enter does after a message closed
+  the list); typing and the magnifier do.
   Picking a record without check boxes, *New* and a click outside the field (also into a web resource on the form)
   clear it.
 * **Records**: the Up and Down arrow keys move (Up from the first record goes back to the search box; Down on the
   last loads more of a large table, and otherwise stays there, as in the native lookup). Enter or Space picks the
   record, or ticks or unticks it with *Checkboxes* On. The Right and Left arrow keys open and close *More details*.
-  Escape closes the list, and typing goes back to the search box.
+  Escape closes the list, and typing goes back to the search box. After a message closed the list (a pick the server
+  refused, say), Enter or Space opens it again on the record the keys were on.
 * **Chips**: the first chip is a tab stop, and the Left and Right arrow keys move between the chips. Delete or
   Backspace removes the chip, and Enter opens its record with *Open selected records*. "+N" is a button of its own.
   Escape on a chip or on "+N" closes an open list.
@@ -1148,11 +1152,11 @@ when records change, wherever the change comes from.
   the host column of the records it was linked to (see
   [Deleting linked records](#deleting-linked-records-the-delete-steps)).
 * **When a linked record is renamed** (with the Update step made for its table on the steps page), no link changes.
-  The Update step compares the record's saved name with the new one before the update is saved and, when it changed,
+  The Update step runs right after the update, compares the name before it with the saved one and, when it changed,
   rewrites the host column of the records linked to it (see
   [Renaming linked records](#renaming-linked-records-the-update-step)). Contacts, users and leads are followed too:
-  Dataverse makes their full name from the first, middle and last names, so their Update step runs right after the
-  update and compares the saved name with the name before it.
+  Dataverse makes their full name from the first, middle and last names, so their Update step runs for updates of
+  those.
 * **The same text as the control**: the names sorted by name (ignoring case and accents, numbers in numeric order),
   separated by `; ` (or `, ` when every copy of the field with *Copy names*, on every form, says *Names separator* =
   Comma), cut to the column's maximum length with "…", and empty when nothing is linked.
@@ -1193,14 +1197,14 @@ steps are **synchronous** (the request waits for them).
 | N:N Multi-Select names copy: Disassociate | Disassociate | PostOperation | `NToNMultiSelectWithPlugin` | Rewrites the host column of the records just unlinked |
 | N:N Multi-Select names copy: Delete 1 of 2 (find linked records) for &lt;table&gt; | Delete | PreValidation | The steps page, for each linked table | Before a delete of the table, while the links still exist, notes the records whose host column holds the name of the record being deleted |
 | N:N Multi-Select names copy: Delete 2 of 2 (update their names) for &lt;table&gt; | Delete | PostOperation | The steps page, for each linked table | After the delete, rewrites the host column of the records step 1 noted |
-| N:N Multi-Select names copy: Update (follow renames) for &lt;table&gt; | Update | PreOperation (PostOperation for contact, user and lead) | The steps page, for each linked table | Before an update that sets the table's name is saved, compares the record's saved name with the new one; when it changed, rewrites the host column of the records linked to it with the new name. For contact, user and lead: after an update that sets the first, middle or last name, compares the name before it (the step's image) with the saved one |
+| N:N Multi-Select names copy: Update (follow renames) for &lt;table&gt; | Update | PostOperation | The steps page, for each linked table | After an update that sets the table's name (for contact, user and lead: the first, middle or last name), compares the name before it (the step's image) with the saved one; when it changed, rewrites the host column of the records linked to it with the new name |
 
 For example, the Update step made for the table `new_skill` is named *N:N Multi-Select names copy: Update (follow
 renames) for new_skill*.
 
 The plug-in runs in the Dataverse **sandbox** (an isolated process for custom code). The steps have no images, except
-the Update step of contact, user and lead (the name before the update, under the alias `NToNMultiSelectName`), and can
-be turned off and on like any customizable step.
+the Update step (the name before the update, under the alias `NToNMultiSelectName`), and can be turned off and on like
+any customizable step.
 
 ### Configuration
 
@@ -1368,19 +1372,21 @@ where new steps go:
   skipped whole, with the reason in the log; the others go on.
 * For each table it then creates or updates three steps on the plug-in type, limited to that table, in this order:
   *Delete 2 of 2 (update their names)* (PostOperation, stage 40), *Delete 1 of 2 (find linked records)*
-  (PreValidation, stage 10) and *Update (follow renames)* (PreOperation, stage 20, with the table's primary name
+  (PreValidation, stage 10) and *Update (follow renames)* (PostOperation, stage 40, with the table's primary name
   column as filtering attribute, so that Dataverse calls it only for updates that set the name). All three are
   synchronous and named "N:N Multi-Select names copy: &lt;step&gt; for &lt;table&gt;". The Update step has the execution
   order 1000, the Delete steps 1 (see [Renaming linked records](#renaming-linked-records-the-update-step)).
+* **The image of the Update step.** Create also gives the Update step an image of the name before the update (a
+  pre-image of the table's name column, alias `NToNMultiSelectName`), which the plug-in compares with the saved name,
+  and sets it right when it was changed or deleted. An Update step with other settings, or without its image, shows as
+  *Other settings: Create updates it*, as does one made before 1.2.2 in PreOperation, without an image. Where Create
+  can't change it (a step from a managed solution, or a page on which **Create** is greyed out), it shows as *Other
+  settings*: that is done in development.
 * **Contacts, users and leads.** Dataverse makes their name (`fullname`) from the first, middle and last names, and no
-  update can set it. For these three tables, *Update (follow renames)* runs after the update instead (PostOperation,
-  stage 40), with `firstname`, `middlename` and `lastname` as filtering attributes and an image of the name before the
-  update (a pre-image of `fullname`, alias `NToNMultiSelectName`), which the plug-in compares with the saved name.
-  Create makes the image too, and sets it right when it was changed or deleted. Such a step with other settings, or
-  without its image, shows as *Other settings: Create updates it*, as does one made before 1.2.0 (before the update,
-  on `fullname`, where it never ran). Any other table whose name no update can set gets its two Delete steps only:
-  section 2 shows *Renames can't be followed* for its Update step, and one made before as *Never runs: Remove, then
-  Create*; remove the table's steps, then Create makes its Delete steps again.
+  update can set it. For these three tables, *Update (follow renames)* has `firstname`, `middlename` and `lastname` as
+  filtering attributes. Any other table whose name no update can set gets its two Delete steps only: section 2 shows
+  *Renames can't be followed* for its Update step, and one made before as *Never runs: Remove, then Create*; remove
+  the table's steps, then Create makes its Delete steps again.
 * Each step has a **fixed id calculated from the table name and the step** (a name-based UUID, version 5). Running
   Create again updates the same steps and never makes a second set, also after the steps were moved to another
   solution, and the same table gets the same ids in every environment. Create turns a step that was off back on, and
@@ -1500,16 +1506,16 @@ deletes of that table.
 ### Renaming linked records (the Update step)
 
 The Update step made for a linked table on the [steps page](#the-steps-page). Its filtering attribute is the table's
-primary name column, so Dataverse calls it only for updates of that table that set the name. Contacts, users and leads
-have a step of their own kind (below).
+primary name column, so Dataverse calls it only for updates of that table that set the name (for contacts, users and
+leads, see below).
 
-* The step runs in **PreOperation**, just before an update is saved, because only then can it still read the name
-  that is being replaced. It does something only when the update sets the primary name column of a table whose names a
-  form copies (for example the skill's name, when a project form copies skill names). Then it reads the saved name
-  (one query) and compares it with the new one.
-* It runs after the table's other PreOperation steps of the update (execution order 1000), so a name that one of
-  them changes before the save is the one copied. Create keeps a higher execution order you set, and raises a lower
-  one.
+* The step runs in **PostOperation**, right after an update, in the same transaction, with an image of the name before
+  it. It does something only for a table whose names a form copies (for example the skill's name, when a project form
+  copies skill names). Then it reads the saved name (one query) and compares it with the name before the update. So a
+  name that one of the table's own plug-ins changes before the save is the one copied.
+* **When one request renames several records** (an import, or an integration that updates records in bulk), all of them
+  are saved before the step runs, so the host columns get every new name.
+* Its execution order is 1000. Create keeps a higher execution order you set, and raises a lower one.
 * **An update that sets the name it already has**, or that sets other columns only, writes nothing.
 * **When the name changes**, it reads the records linked to the renamed record, up to 5,000 for each relationship
   that is copied, and rewrites their host column with the new name in its place in the order, about 80–100 ms per
@@ -1520,16 +1526,17 @@ have a step of their own kind (below).
 * A failed read or write undoes the rename with a message that starts "N:N Multi-Select could not ...".
 * **A host record that can't be updated blocks the rename** as it blocks a delete: reopen it, or turn the table's
   Update step off; the host records then keep the old name.
-* In a self-referencing relationship, a record linked to itself gets its own new name within the same update.
+* In a self-referencing relationship, a record linked to itself gets its own new name too, in an update of its own.
 * **Contacts, users and leads.** Their name (*Full Name*) is made by Dataverse from the first, middle and last names,
-  and no update sets it. So their step runs in **PostOperation**, right after an update that sets one of those (its
-  filtering attributes), in the same transaction, with an image of the name before the update. It compares that name
-  with the saved one and, when it changed, rewrites the host columns as above, with the same budget, limits and
-  messages. Before 1.2.0, renames of these three tables were not followed.
+  and no update sets it. So the filtering attributes of their step are those three columns. Before 1.2.0, renames of
+  these three tables were not followed.
 * A table whose name Dataverse makes in another way, which no update can set, gets no Update step: its renames are not
   followed.
-* Keep the step **synchronous** and in its stage, **PreOperation** (**PostOperation** with its image for contact, user
-  and lead): in any other stage, or in PostOperation without the image, it does nothing.
+* Keep the step **synchronous**, in **PostOperation** and with its image: without the image it does nothing.
+* **A step made before 1.2.2** for a table other than contacts, users and leads runs in **PreOperation**, just before
+  the update is saved, without an image. It still follows renames made one at a time. When one request renames several records linked to the same host record, that
+  record's host column can keep some of the old names. The steps page shows such a step as *Other settings: Create
+  updates it*, and Create changes it into the step above.
 
 ### Steps registered another way
 
@@ -1586,8 +1593,9 @@ To turn a step off:
 To turn a step back on later, select it on its own and select **Turn on**. To delete a step instead (unmanaged
 installation only), select it, choose **Remove** → **Delete from this environment** and confirm.
 
-Steps made on the page can be turned off here like any other step; the page then shows them *Off*, **Create** on the
-page turns them back on where it can create steps, and its **Remove** buttons delete them.
+Steps made on the page can be turned off here like any other step; the page then shows them *Off* (one with other
+settings, such as an Update step made before 1.2.2, shows *Other settings* also when it is off), **Create** on the page
+turns them back on where it can create steps, and its **Remove** buttons delete them.
 
 **Removing the plug-in and keeping the control.** For an environment that does not need the plug-in at all, use the
 solution without the plug-in. Where `NToNMultiSelectWithPlugin` is installed:
@@ -1680,17 +1688,49 @@ the chips show the names alone, and the browser console says why ([Lookup design
 
 ## Upgrade
 
-### Upgrading from 1.2.0
+### Upgrading from 1.2.1 or 1.2.0
 
-This version is 1.2.1 (the solutions are 1.2.1.0), so it installs over 1.2.0 like any update. Import the package over
+This version is 1.2.2 (the solutions are 1.2.2.0), so it installs over both like any update. Import the package over
 the installed solution: the same solution and the same kind as before (managed over managed, unmanaged over
 unmanaged). After an unmanaged import, select **Publish all customizations**.
 
-The forms keep the control and their settings. One thing changes, in the Lookup design only: every click on a chip's
-× removes a value, however fast. The second click of a double-click removes the value whose × the chips closing up
-bring under the pointer, as the Classic design always did; 1.2.0 ignored the second click of any double-click on a
-chip, so a double-click on an × removed one value only. A double-click on a chip's name still opens its record once,
-and a fast second click that lands on a name opens nothing; a middle double-click opens one tab, as before.
+The forms keep the control and their settings. From 1.2.1, users can notice one change: where the column has a
+description (the field's tooltip), every text that shows the field's label now shows the label alone, as the form does,
+in each user's language. Power Apps gives a control the label and the description as one text, and 1.2.1 showed all of
+it: in the Lookup design, in the heading of the list with *List header* = `label`, in "Look for &lt;field label&gt;"
+and in the tooltip on the values, and in both designs, in the messages that name the field. *List header* = `label and
+tooltip` shows both. Screen readers still hear both, as in the native multi-select choice field.
+
+1.2.2 also fixes:
+
+* **Classic design:** the first click on a button, a check box or a link below a field that had just been used did
+  nothing, because the field went back to one line under the mouse. When a change failed while the list was open, the
+  list hid the message under the field, and the next pick removed it; the list now closes, so that the message shows,
+  and ↓, Enter or Space goes on from the row the keys were on. In a narrow field, *+ New* with a long table name was cut
+  off; it now ends with an ellipsis, and its tooltip shows all of it. On a read-only field, the keyboard fell off a
+  value's link when the values were read again.
+* **Lookup design:** with *Search row* = On click, the first click on "+N", and on the arrow that folds the values
+  again, did nothing, nor did the magnifier in Safari after a pick. With *Search row* = On hover or On click, a list
+  opened by a click on a field right below could show a little too low. With *Checkboxes* and Select all, after a change
+  that failed, the same keys as before could select every record listed. A middle click on a value's name opened no tab
+  in Chrome and Edge on Windows. Turning the mouse wheel over a short list scrolled the form behind it, which closed the
+  list. After the list failed to load, the magnifier and Enter didn't try again while the list was open. With the only
+  value removed at *Maximum selections*, text typed while the removal was being saved was lost.
+* **Both designs:** dragging the scroll bar of the selected values could open the list. A very long word in a message
+  stuck out of a narrow field. In Safari, a click on Select all (and on "+N" in the Classic design) could be lost while
+  picks were being saved.
+* **Save the selection = With the record:** the message about changes that could not be saved stayed after a later save
+  had written them. So did the message about names that could not be copied.
+* **Copy names into the host column, without the plug-in:** a change made in a subgrid of the form was not copied when
+  the field already showed the same change, waiting for the save, or when the record was closed right after it.
+* **Names copy plug-in:** when one request renamed several linked records, the host columns could keep some of the old
+  names (see *The Update steps of the linked tables* below).
+
+From 1.2.0, the Lookup design changes too: every click on a chip's × removes a value, however fast. The second click of
+a double-click removes the value whose × the chips closing up bring under the pointer, as the Classic design always did;
+1.2.0 ignored the second click of any double-click on a chip, so a double-click on an × removed one value only. A
+double-click on a chip's name still opens its record once, and a fast second click that lands on a name opens nothing; a
+middle double-click opens one tab, as before.
 
 For the solution with the plug-in: its assembly keeps version 1.0.0.0, and its content is the same as in 1.2.0. An
 unmanaged import turns its Associate and Disassociate steps back on and re-creates deleted ones; after a managed
@@ -1699,13 +1739,22 @@ does not touch the steps made on the [steps page](#the-steps-page), unless they 
 `NToNMultiSelectWithPlugin`: then add them to a solution of your own and deploy that first, as the upgrade removes the
 components the package doesn't contain.
 
+**The Update steps of the linked tables.** After the import, open the steps page in development: an Update step made
+before 1.2.2 shows *Other settings: Create updates it* (those of contacts, users and leads made with 1.2.0 or 1.2.1
+already run after the update, and show *On*). Tick the tables, select **Create or update the steps of the ticked
+tables**, and deploy the steps with your solution again. The step then runs after the update, with an image of
+the name before it, so that the host columns get every new name when one request renames several records. Until then, it
+goes on following renames made one at a time. **Create** also turns on steps that were off, and the page opens with
+every linked table ticked: untick the tables to leave alone, and turn off again any step that should stay off
+([Turning steps off](#turning-steps-off)).
+
 The new version takes effect when the customizations are published. A user's first page load after that can still
-run the old version; from the next load on, it runs 1.2.1. Users who still see the old behaviour reload the page once
+run the old version; from the next load on, it runs 1.2.2. Users who still see the old behaviour reload the page once
 more.
 
 ### Upgrading from 1.1.0
 
-This version is 1.2.1 (the solutions are 1.2.1.0), so it installs over 1.1.0 like any update. Import the package over
+This version is 1.2.2 (the solutions are 1.2.2.0), so it installs over 1.1.0 like any update. Import the package over
 the installed solution: the same solution and the same kind as before (managed over managed, unmanaged over
 unmanaged). After an unmanaged import, select **Publish all customizations**.
 
@@ -1726,37 +1775,42 @@ Changes on every form, whatever the new settings say:
   first, middle or last name of a contact, user or lead, as they never wrote them into the record's own name.
 * **Placeholder.** A *Placeholder* of "Select or search options" (or its French text; case, accents and spaces don't
   matter) now shows that text in each user's language, English or French, instead of as entered.
+* **The field's name in messages.** Where the column has a description, the messages that name the field show its label
+  alone, without the description.
 * **Fixes.** Select all, with *Maximum selections*, counts a required field's last value whose removal is held back, so
   it is no longer offered when picking every listed record would go over the limit. A record made with *+ New* whose
   name is blank shows "(No name)". *Columns of the view* works with views that have very many columns (only their
   first 25 are looked at). A `Retry-After` header made of spaces no longer means an immediate retry, and a cancelled
   request stops at once, also during a throttling pause. The form library compares the column names given to its On
   Load handler in any case, without the spaces around them, and a control it can't restart no longer keeps it from
-  restarting the others.
+  restarting the others. The fixes of 1.2.2 for the Classic design and for both designs apply too ([Upgrading from
+  1.2.1 or 1.2.0](#upgrading-from-121-or-120)).
 
 For the solution with the plug-in: its assembly keeps version 1.0.0.0, but its content is new (the first link after a
 quiet spell costs about as much as any other, renames of linked contacts, users and leads are followed, and a control
 turned off for every client doesn't count: see [Configuration](#configuration) and
-[Renaming linked records](#renaming-linked-records-the-update-step)), and importing the 1.2.1 package brings it in. An
+[Renaming linked records](#renaming-linked-records-the-update-step)), and importing the 1.2.2 package brings it in. An
 unmanaged import turns its Associate and Disassociate steps back on and re-creates deleted ones; after a managed
 import, check them. If they were turned off, turn them off again ([Turning steps off](#turning-steps-off)). The import
 does not touch the steps made on the [steps page](#the-steps-page), unless they were deployed inside
-`NToNMultiSelectWithPlugin`: then add them to a solution of your own and deploy that first, as the upgrade removes the
-components the package doesn't contain.
+`NToNMultiSelectWithPlugin`: then add them to a solution of your own and deploy that first, with the steps as they are,
+as the upgrade removes the components the package doesn't contain.
 
-**Linked contacts, users and leads.** After the import, open the steps page in development. For a linked contact, user
-(`systemuser`) or lead table, its Update step now runs after the update, on the first, middle and last name, with an
-image of the name: one made with 1.1.0, which never ran, shows *Other settings: Create updates it*, and a missing one
-*Missing*. Tick the table, select **Create or update the steps of the ticked tables**, and deploy the step with your
-solution again. Until then, renames of those records are not copied.
+**The Update steps of the linked tables.** After the import, open the steps page in development and select **Create or
+update the steps of the ticked tables**, as described under [Upgrading from 1.2.1 or
+1.2.0](#upgrading-from-121-or-120), then deploy the steps with your solution again. The Update step made with 1.1.0 for
+a linked contact, user (`systemuser`) or lead table never ran: until then, renames of those records are not copied. In
+test and production, import the 1.2.2 package before that solution: the plug-in of 1.1.0 and earlier does nothing in a
+step that runs after the update. Steps made on the page in test or production itself (1.0.0 and 1.0.1 allowed it) have
+the same ids and block that import: right before it, select **Remove all the steps made here** on the page there.
 
 The new version takes effect when the customizations are published. A user's first page load after that can still
-run the old version; from the next load on, it runs 1.2.1. Users who still see the old behaviour reload the page once
+run the old version; from the next load on, it runs 1.2.2. Users who still see the old behaviour reload the page once
 more.
 
 ### Upgrading from 1.0.1
 
-Version 1.2.1 also installs over 1.0.1 like any update, in the same way: import the package over the installed
+Version 1.2.2 also installs over 1.0.1 like any update, in the same way: import the package over the installed
 solution, the same solution and the same kind as before, and after an unmanaged import select **Publish all
 customizations**. Everything in [Upgrading from 1.1.0](#upgrading-from-110) applies, and so do the changes of 1.1.0:
 
@@ -1773,7 +1827,7 @@ reads *Names separator* from the forms); the notes above on its steps apply.
 
 ### Upgrading from 1.0.0
 
-Version 1.2.1 also installs over 1.0.0 like any update, in the same way: import the package over the installed
+Version 1.2.2 also installs over 1.0.0 like any update, in the same way: import the package over the installed
 solution, the same solution and the same kind as before, and after an unmanaged import select **Publish all
 customizations**. The forms keep the control and its settings, and the settings added since 1.0.0 take their defaults.
 The notes above on the plug-in's steps and on the first page load after the publish apply too.
@@ -1781,7 +1835,7 @@ The notes above on the plug-in's steps and on the first page load after the publ
 ### Replacing an installed copy of the same version
 
 Dataverse keeps the old code component when a solution with the same control version is imported, so a rebuilt package
-that keeps the installed version (for example a corrected 1.2.1 over an installed 1.2.1) needs the old copy removed
+that keeps the installed version (for example a corrected 1.2.2 over an installed 1.2.2) needs the old copy removed
 first:
 
 1. Note the control's settings on each form that uses it (relationship schema name, view, FetchXML filter and the
@@ -1818,8 +1872,8 @@ To add the plug-in to an environment that has the solution without it, see [Whic
 
 ### Releasing a new version of your own
 
-1. Raise `version` in `control/NToNMultiSelect/ControlManifest.Input.xml` (for example 1.2.2). The build stamps the
-   same number into the solution (1.2.2.0) and the form library.
+1. Raise `version` in `control/NToNMultiSelect/ControlManifest.Input.xml` (for example 1.2.3). The build stamps the
+   same number into the solution (1.2.3.0) and the form library.
 2. Run `node scripts/build.mjs`, and then `node scripts/build-with-plugin.mjs` for the solution with the plug-in.
 3. Import the new package over the installed solution, the same kind as before (managed over managed, unmanaged over
    unmanaged). For the unmanaged package, select **Publish all customizations** afterwards. An unmanaged import turns
@@ -1898,7 +1952,7 @@ columns. The publisher `KV` stays in the environment and can be deleted separate
 | The names are never copied into the host column, although *Copy names into the host column* is Yes | The host column is the record's own name (the table's primary name column) or, on a contact, user or lead, its first, middle or last name: the control and the plug-in never write the names there, and the browser console says so. Use a text column of its own ([Add the control to a form](#add-the-control-to-a-form)) |
 | A linked record can't be deleted or renamed: "N:N Multi-Select could not copy the names into &lt;table.column&gt; of &lt;table&gt; &lt;id&gt;: ..." | That host record can't be updated: read-only once closed (a resolved case, a closed quote), or refused by a plug-in, real-time workflow or business rule of its table. Reopen it, or turn the table's Delete and Update steps off ([Turning steps off](#turning-steps-off)): the host records then keep the deleted or old name |
 | The names column still shows a record that was deleted | The record's table has no Delete steps (create them on the [steps page](#the-steps-page)), its Delete steps are turned off, or the deleted record had more linked records than its delete could update (about 300–350 within the 30-second budget, at most 5,000). The name goes when those records' links next change |
-| The names column still shows a record's old name | The record's table has no Update step (create it on the [steps page](#the-steps-page)), its Update step is turned off, or the renamed record had more linked records than its rename could update (about 300–350 within the 30-second budget, at most 5,000). For a contact, user or lead, the Update step must be the one 1.2.0 or later makes: the page shows an older one as *Other settings: Create updates it*. A table whose name no update can set shows *Renames can't be followed*. The control itself never copies a rename when it reads the links again. The old name goes when those records' links next change |
+| The names column still shows a record's old name | The record's table has no Update step (create it on the [steps page](#the-steps-page)), its Update step is turned off, or the renamed record had more linked records than its rename could update (about 300–350 within the 30-second budget, at most 5,000). The Update step must have the settings 1.2.2 gives it: the page shows one that doesn't as *Other settings: Create updates it* (one made earlier can leave old names when one request renames several records, and one made with 1.1.0 for a contact, user or lead table never ran). A table whose name no update can set shows *Renames can't be followed*. The control itself never copies a rename when it reads the links again. The old name goes when those records' links next change |
 | The names column misses a name although its link is saved | The page was left while the control was still saving (**Leave** in the browser's prompt), or the browser or app closed without asking (a crash, the mobile app closed), before the control wrote the names: it writes them once the last link of a batch is saved, and the names copy plug-in leaves the control's own links to it. Or a link was made elsewhere in the moment between the control's read of the saved links and its write. In both cases the names are written with the record's next change of links ([Limitations](#limitations)) |
 | Deletes or renames of a linked table take longer | The Delete and Update steps made for that table on the [steps page](#the-steps-page) rewrite the names of the records linked to a deleted or renamed record, about 0.1 s per record ([Time trade-offs](#time-trade-offs-what-each-step-costs)). Deletes and updates of other tables, and updates that do not set the name, pay nothing. If the steps page warns about Delete or Update steps it did not make, see the next row |
 | The steps page lists Delete or Update steps that it did not make | The plug-in has Delete or Update steps registered another way, for example by hand with the Plugin Registration Tool. Those that are on run as well as the steps made on the page: a table that has both is handled twice (same result, twice the time), and a step for every table makes every delete or update in the environment slower. Turn off or delete the ones you no longer need, in the solution's plug-in steps or with the Plugin Registration Tool ([Turning steps off](#turning-steps-off)); the page never changes them |
@@ -1909,7 +1963,7 @@ columns. The publisher `KV` stays in the environment and can be deleted separate
 | The steps page says "Open this page at your environment's address" | It was opened somewhere it cannot reach Dataverse, for example a preview in the maker portal or the file opened from disk. In a browser where you are signed in to the environment, open `https://<your environment>/WebResources/kv_/NToNMultiSelect/namescopysteps.html` ([The steps page](#the-steps-page)) |
 | The steps page says "You do not have the privileges to change plug-in steps or solutions" | Only System Administrators can create or remove steps; the default System Customizer role has no privilege to create, change or delete plug-in steps, and Dataverse refuses the others. Ask a System Administrator |
 | The steps page shows a step "On &lt;message&gt;, not &lt;its message&gt;: Remove, then Create", and Create skips its table | Another tool, for example the Plugin Registration Tool, put that step on another message, and a step's message cannot be changed. The page deletes a step only when you remove it: tick the table, select **Remove the steps of the ticked tables**, then **Create or update the steps of the ticked tables**. Create makes the three steps again on their own messages, with the same ids, in the solution new steps go into; add them to your own solution again if they were in one and new steps go elsewhere ([The steps page](#the-steps-page)) |
-| After the upgrade to 1.2.0 or later, the steps page shows the Update step of a contact, user or lead table as "Other settings: Create updates it" | That step now runs after the update, on the first, middle and last name, with an image of the name before the update; the one made before never ran. Tick the table and select **Create or update the steps of the ticked tables** (in development, then deploy the step with your solution) ([The steps page](#the-steps-page)) |
+| After the upgrade to 1.2.2 or later, the steps page shows the Update step of the linked tables as "Other settings: Create updates it" | That step now runs after the update, with an image of the name before it, so that the host columns get every new name when one request renames several records. Tick the tables and select **Create or update the steps of the ticked tables** (in development, then deploy the steps with your solution; until then, test and production show *Other settings*) ([The steps page](#the-steps-page)) |
 | The steps page shows "Renames can't be followed", or "Never runs: Remove, then Create", for a table's Update step | Dataverse makes that table's name itself, and no update can set it, so no Update step can follow its renames (contact, user and lead are followed through their first, middle and last names). The page makes only the table's Delete steps. For "Never runs", remove the table's steps, then Create makes its Delete steps again ([The steps page](#the-steps-page)) |
 | Uninstall of the plug-in is refused because steps depend on it | Steps made on the [steps page](#the-steps-page) depend on the plug-in. Open the page, select **Remove all the steps made here**, then uninstall again. Steps that came with a managed solution of your own are skipped by the page: remove them from that solution in development and deploy it again, or delete that solution ([Uninstall](#uninstall)) |
 | A link, delete or rename is undone with "N:N Multi-Select could not ..." | The names copy plug-in could not read the form settings or the links, or could not write the host column (for example, another plug-in or a rule refused the update of the host record). The message gives the reason |
@@ -2030,6 +2084,14 @@ checks the relationship name first and returns at once for any other relationshi
 A plug-in on **Associate** in the **PreValidation** stage can refuse links that break a rule, such as inactive
 records or too many links. The rule then holds everywhere. When the control makes the link, it undoes the pick and
 shows the plug-in's message under the field, for example: *Couldn't add "Security". Only active skills can be linked.*
+
+If the rule limits the number of links, replacing a value on a full record needs care in two cases, because the control
+then sends the new link before the old one is removed:
+
+* With *Save the selection* = With the record, the rule usually refuses the new link while the removal goes through:
+  remove the value and save first, then pick the other record.
+* With a required host column, a record keeps its last value until another one is saved. With a limit of 1, let the rule
+  accept a second link; otherwise the value can never be replaced.
 
 ```csharp
 using System;
@@ -2200,7 +2262,7 @@ without it, and it works next to the names copy plug-in.
 | `control/NToNMultiSelect/src/dataverse.ts` | Small Web API client (retries, timeouts, throttling) and error messages |
 | `control/NToNMultiSelect/src/strings.ts` | User-facing text, in English and French (the texts only the Lookup design shows are in `lookupStrings.ts`) |
 | `control/NToNMultiSelect/src/types.ts` | Shared types and helpers |
-| `control/NToNMultiSelect/src/text.ts` | Text helpers: cutting a text without breaking a character, text on one line, and the search's comparison (case and accents ignored) |
+| `control/NToNMultiSelect/src/text.ts` | Text helpers: cutting a text without breaking a character, text on one line, the search's comparison (case and accents ignored), and a field's label without the column's description |
 | `formloader/formloader.js` | Optional form library (see [Form library](#form-library-optional)) |
 | `solution/` | Dataverse solution project: publisher, version and the form library web resource |
 | `plugin/NamesCopy/` | The names copy plug-in: `NamesCopyPlugin.cs` (the Associate and Disassociate steps, and the Delete and Update steps that the steps page creates), `NamesCopyHelpers.cs` (reading the form settings, the names text) and `NamesCopy.csproj`. Its strong-name key `NamesCopy.snk` is not committed: the first build of `scripts/build-with-plugin.mjs` creates it. Keep that file ([The signing key](#the-signing-key)) |
